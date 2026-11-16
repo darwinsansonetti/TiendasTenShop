@@ -186,4 +186,70 @@ class ProductoController extends Controller
 
         return view('cpanel.productos.listado_sucursal', compact('sucursales', 'productos', 'sucursalId', 'sucursalNombre'));
     }
+
+    public function editarFotoProducto($id)
+    {
+        $producto = DB::connection('sqlsrv')
+            ->table('Productos')
+            ->where('ID', $id)
+            ->first();
+
+        if (!$producto) {
+            return redirect()->back()->with('error', 'Producto no encontrado.');
+        }
+
+        // Obtenemos la URL actual de la imagen
+        $urlImagen = \App\Helpers\FileHelper::getOrDownloadFile(
+            'images/items/thumbs/',
+            $producto->UrlFoto ?? '',
+            'assets/img/adminlte/img/produc_default.jfif'
+        );
+
+        return view('cpanel.productos.editar_foto', compact('producto', 'urlImagen'));
+    }
+
+    public function actualizarFotoProducto(Request $request, $id)
+    {
+        $request->validate([
+            'imagen' => 'required|image|mimes:jpeg,png,jpg|max:2048',
+        ]);
+
+        try {
+            $producto = DB::connection('sqlsrv')->table('Productos')->where('ID', $id)->first();
+            
+            if (!$producto) {
+                return redirect()->back()->with('error', 'Producto no encontrado.');
+            }
+
+            $imagen = $request->file('imagen');
+            $extension = $imagen->getClientOriginalExtension();
+            
+            // Generamos un nombre único usando el código del producto
+            $fileName = ($producto->Codigo ?? 'prod') . '_' . time() . '.' . $extension;
+
+            // ✅ DETECTAR ENTORNO (Igual que en Publicidad)
+            if (app()->environment() === 'production') {
+                // En SmarterASP se guarda físicamente en public/images/items/thumbs/
+                $imagen->move(public_path('images/items/thumbs'), $fileName);
+            } else {
+                // En local se guarda en storage/app/public/images/items/thumbs/
+                $folder = 'public/images/items/thumbs/';
+                if (!Storage::exists($folder)) {
+                    Storage::makeDirectory($folder, 0775, true);
+                }
+                Storage::putFileAs($folder, $imagen, $fileName);
+            }
+
+            // Actualizar en la base de datos (solo el nombre del archivo)
+            DB::connection('sqlsrv')->table('Productos')
+                ->where('ID', $id)
+                ->update(['UrlFoto' => $fileName]);
+
+            return redirect()->route('cpanel.listado.productos.sucursal')
+                ->with('success', 'Foto del producto actualizada correctamente.');
+
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', 'Error al actualizar la foto: ' . $e->getMessage());
+        }
+    }
 }

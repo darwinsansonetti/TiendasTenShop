@@ -398,4 +398,72 @@ class LandingpageController extends Controller
 
         return view('landingpage.galeria', compact('mensaje', 'galerias'));
     }
+
+    public function formEmpleoTemporal()
+    {
+        $mensaje = GeneralHelper::ultimoMensaje();
+        return view('landingpage.empleo_temporal', compact('mensaje'));
+    }
+
+    public function guardarEmpleoTemporal(Request $request)
+    {
+        // 1. Validar los datos
+        $request->validate([
+            'nombres' => 'required|string|max:100',
+            'apellidos' => 'required|string|max:100',
+            'tipo_cedula' => 'required|string|in:V,E,P',
+            // ❌ QUITAMOS EL unique DE AQUÍ
+            'cedula' => 'required|string|max:20', 
+            'direccion' => 'required|string|max:255',
+            'fecha_nacimiento' => 'required|date',
+            'telefono_contacto' => 'required|string|max:20|unique:SolicitudesEmpleoTemporal,TelefonoContacto',
+            'banco' => 'required|string|max:100',
+            'numero_cuenta' => 'required|string|digits:20|unique:SolicitudesEmpleoTemporal,NumeroCuenta',
+            'tipo_cuenta' => 'required|string|in:Ahorro,Corriente',
+        ], [
+            'telefono_contacto.unique' => 'Ya existe una solicitud registrada con este teléfono de contacto.',
+            'numero_cuenta.unique' => 'Ya existe una solicitud registrada con este número de cuenta.',
+            'numero_cuenta.digits' => 'El número de cuenta debe tener exactamente 20 dígitos.',
+        ]);
+
+        try {
+            // 1. Unir la letra con el número de cédula
+            $cedulaCompleta = strtoupper($request->tipo_cedula) . $request->cedula;
+            $soloNumerosCedula = $request->cedula; // Solo el número (ej: 18114009)
+
+            // 2. Verificar si el NÚMERO de cédula ya existe (sin importar la letra)
+            $existeCedula = DB::connection('sqlsrv')
+                ->table('SolicitudesEmpleoTemporal')
+                ->where('Cedula', 'LIKE', '%' . $soloNumerosCedula) // <-- Busca el número al final
+                ->exists();
+
+            if ($existeCedula) {
+                return redirect()->back()
+                    ->withErrors(['cedula' => 'Ya existe una solicitud registrada con este número de cédula (V o E).'])
+                    ->withInput();
+            }
+
+            DB::connection('sqlsrv')->table('SolicitudesEmpleoTemporal')->insert([
+                'Nombres' => $request->nombres,
+                'Apellidos' => $request->apellidos,
+                'Cedula' => $cedulaCompleta, // <-- Guardamos la cédula completa (Ej: V12345678)
+                'Direccion' => $request->direccion,
+                'FechaNacimiento' => $request->fecha_nacimiento,
+                'TelefonoContacto' => $request->telefono_contacto,
+                'Banco' => $request->banco,
+                'NumeroCuenta' => $request->numero_cuenta,
+                'TipoCuenta' => $request->tipo_cuenta,
+                'EsActivo' => 0,
+                'Estatus' => 0,
+            ]);
+
+            return redirect()->route('landingpage.temporal')
+                ->with('success', '¡Tu solicitud ha sido enviada con éxito! Pronto nos pondremos en contacto contigo.');
+
+        } catch (\Exception $e) {
+            return redirect()->back()
+                ->with('error', 'Hubo un error al enviar tu solicitud: ' . $e->getMessage())
+                ->withInput();
+        }
+    }
 }

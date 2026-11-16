@@ -85,7 +85,7 @@
                                 <th class="py-3 text-end text-muted fw-semibold" style="font-size:0.75rem;letter-spacing:.06em;">PVP USD</th>
                                 <th class="py-3 text-end text-muted fw-semibold" style="font-size:0.75rem;letter-spacing:.06em;">EXISTENCIA</th>
                                 <th class="py-3 text-center text-muted fw-semibold" style="font-size:0.75rem;letter-spacing:.06em;">ESTATUS</th>
-                            </tr>
+                                <th class="py-3 text-center text-muted fw-semibold" style="font-size:0.75rem;letter-spacing:.06em;">ACCIÓN</th></tr>
                         </thead>
                         <tbody id="tablaBody">
                             @forelse($productos as $producto)
@@ -124,10 +124,18 @@
                                         <span class="badge rounded-pill bg-danger">Inactivo</span>
                                     @endif
                                 </td>
+                                <td class="text-center">
+                                    <a href="{{ route('cpanel.productos.editar.foto', $producto->ProductoId) }}" 
+                                    class="btn btn-sm btn-primary" 
+                                    title="Editar Foto"
+                                    style="border-radius: 6px;">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                </td>
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="9" class="text-center py-5 text-muted">
+                                <td colspan="10" class="text-center py-5 text-muted">
                                     <i class="bi bi-inbox fs-1 d-block mb-2"></i>
                                     @if($sucursalId > 0)
                                         No hay productos en esta sucursal

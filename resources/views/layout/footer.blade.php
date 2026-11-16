@@ -9,6 +9,7 @@
                         <li><a href="{{ route('landingpage.nosotros') }}">Sucursales</a></li>
                         <li><a href="{{ route('landingpage.contactanos') }}">Contactanos</a></li>
                         <li><a href="mailto:rrhh.curriculum@tiendastenshop.com?subject=Envio%20de%20Curriculum%20-%20Trabaja%20con%20nosotros">Trabaja con nosotros</a></li>
+                        <li><a href="{{ route('landingpage.temporal') }}" target="_blank">Empleo Temporal</a></li>
                     </ul>
                 </div>
             </div>

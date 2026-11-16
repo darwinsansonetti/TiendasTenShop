@@ -5452,4 +5452,77 @@ class EmpleadosController extends Controller
             ]);
         }
     }
+
+    public function listado_empleados_temporales(Request $request)
+    {
+        session([
+            'menu_active' => 'Empleados',
+            'submenu_active' => 'Empleados Temporales'
+        ]);
+
+        // Filtro por estatus (todos, pendientes, aprobados, rechazados)
+        $filtroEstatus = $request->input('estatus', 'todos');
+
+        $query = DB::connection('sqlsrv')->table('SolicitudesEmpleoTemporal');
+
+        if ($filtroEstatus !== 'todos') {
+            $query->where('Estatus', (int) $filtroEstatus);
+        }
+
+        $temporales = $query->orderByDesc('Id')->get();
+
+        $estatusMap = [
+            0 => ['texto' => 'Pendiente', 'clase' => 'warning'],
+            1 => ['texto' => 'Aprobado', 'clase' => 'success'],
+            2 => ['texto' => 'Rechazado', 'clase' => 'danger']
+        ];
+
+        return view('cpanel.empleados.listado_temporales', compact('temporales', 'estatusMap', 'filtroEstatus'));
+    }
+
+    public function actualizarEstatusTemporal(Request $request, $id)
+    {
+        $request->validate([
+            'estatus' => 'required|integer|in:0,1,2'
+        ]);
+
+        try {
+            // Si es Aprobado (1), lo activamos. Si es Rechazado (2) o Pendiente (0), lo desactivamos.
+            $esActivo = ($request->estatus == 1) ? 1 : 0;
+
+            DB::connection('sqlsrv')->table('SolicitudesEmpleoTemporal')
+                ->where('Id', $id)
+                ->update([
+                    'Estatus' => $request->estatus,
+                    'EsActivo' => $esActivo
+                ]);
+
+            return response()->json(['success' => true, 'message' => 'Estatus y activación actualizados correctamente.']);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'message' => 'Error: ' . $e->getMessage()], 500);
+        }
+    }
+
+    public function eliminarTemporal($id)
+    {
+        try {
+            DB::connection('sqlsrv')->table('SolicitudesEmpleoTemporal')->where('Id', $id)->delete();
+            return redirect()->back()->with('success', 'Solicitud eliminada correctamente.');
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', 'Error al eliminar: ' . $e->getMessage());
+        }
+    }
+
+    public function eliminarTodosTemporales()
+    {
+        try {
+            // Opcional: Podrías usar truncate() si no tienes llaves foráneas, 
+            // pero delete() es más seguro y respeta restricciones.
+            DB::connection('sqlsrv')->table('SolicitudesEmpleoTemporal')->delete();
+
+            return redirect()->back()->with('success', 'Todos los registros de empleados temporales han sido eliminados.');
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', 'Error al eliminar los registros: ' . $e->getMessage());
+        }
+    }
 }

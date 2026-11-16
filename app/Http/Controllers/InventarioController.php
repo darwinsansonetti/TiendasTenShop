@@ -191,6 +191,13 @@ class InventarioController extends Controller
             DB::connection('sqlsrv')->beginTransaction();
 
             try {
+                // ✅ PONER EN CERO TODOS LOS PRODUCTOS DE LA SUCURSAL ANTES DE APLICAR EL EXCEL
+                \Log::info('🔵 Poniendo en cero todos los productos de la sucursal ' . $sucursalId . ' antes de la carga');
+                DB::connection('sqlsrv')
+                    ->table('ProductoSucursal')
+                    ->where('SucursalId', $sucursalId)
+                    ->update(['Existencia' => 0]);
+                    
                 // 6.1 Obtener TODOS los productos de la sucursal en una sola consulta
                 $productosSucursal = DB::connection('sqlsrv')
                     ->table('ProductoSucursal')

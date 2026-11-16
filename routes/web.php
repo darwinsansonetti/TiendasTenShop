@@ -74,6 +74,10 @@ Route::get('/divisa/tasa/{fecha}', [DivisasController::class, 'obtenerTasaCambio
 // Recuperar password
 Route::post('/auth/recover-password', [AuthController::class, 'recoverPassword']);
 
+// Formulario de Empleo Temporal
+Route::get('/empleo-temporal', [LandingpageController::class, 'formEmpleoTemporal'])->name('landingpage.temporal');
+Route::post('/empleo-temporal', [LandingpageController::class, 'guardarEmpleoTemporal'])->name('landingpage.temporal.store');
+
 // Rutas protegidas (Acceso solo con login)
 Route::middleware('auth')->group(function() {
 
@@ -679,6 +683,13 @@ Route::middleware('auth')->group(function() {
     Route::get('/cpanel/productos/lista/sucursal', [ProductoController::class, 'mostrarListaProductos'])
         ->name('cpanel.listado.productos.sucursal');
 
+    // Editar foto de producto
+    Route::get('/cpanel/productos/{id}/editar-foto', [ProductoController::class, 'editarFotoProducto'])
+        ->name('cpanel.productos.editar.foto');
+        
+    Route::post('/cpanel/productos/{id}/actualizar-foto', [ProductoController::class, 'actualizarFotoProducto'])
+        ->name('cpanel.productos.actualizar.foto');
+
     // Guardar precios masivos de productos
     Route::post('/cpanel/precios/guardar-manual', [RecepcionesController::class, 'guardarPreciosManual'])
     ->name('cpanel.precios.guardar-manual');
@@ -1054,6 +1065,24 @@ Route::middleware('auth')->group(function() {
     Route::put('/cpanel/galeria/{id}', [GaleriaController::class, 'update'])->name('cpanel.galeria.update');
     Route::delete('/cpanel/galeria/{id}', [GaleriaController::class, 'destroy'])->name('cpanel.galeria.destroy');
     Route::post('/cpanel/galeria/{id}/toggle', [GaleriaController::class, 'toggle'])->name('cpanel.galeria.toggle');
+
+    // Empleados Temporales
+    Route::get('/cpanel/empleados/temporales', [EmpleadosController::class, 'listado_empleados_temporales'])
+        ->name('cpanel.empleados.lista_empleados_temporales');
+    
+    Route::post('/cpanel/empleados/temporales/{id}/estatus', [EmpleadosController::class, 'actualizarEstatusTemporal'])
+        ->name('cpanel.empleados.temporales.estatus');
+    
+    Route::post('/cpanel/empleados/temporales/{id}/toggle', [EmpleadosController::class, 'toggleActivoTemporal'])
+        ->name('cpanel.empleados.temporales.toggle');
+        
+    // ✅ La ruta de eliminar todos debe ir PRIMERO
+    Route::delete('/cpanel/empleados/temporales/eliminar-todos', [EmpleadosController::class, 'eliminarTodosTemporales'])
+        ->name('cpanel.empleados.temporales.eliminar_todos');
+
+    // ✅ La ruta con parámetro va DESPUÉS
+    Route::delete('/cpanel/empleados/temporales/{id}', [EmpleadosController::class, 'eliminarTemporal'])
+        ->name('cpanel.empleados.temporales.eliminar');
 });
 
 

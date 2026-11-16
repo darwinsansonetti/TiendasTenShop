@@ -799,6 +799,13 @@
                       <i class="nav-icon bi bi-cash-coin"></i><p>Prestamos</p>
                     </a>
                   </li>
+                  
+                  <li class="nav-item">
+                    <a href="{{ route('cpanel.empleados.lista_empleados_temporales') }}"
+                       class="nav-link {{ session('submenu_active') == 'Empleados Temporales' ? 'active' : '' }}">
+                      <i class="nav-icon bi bi-cash-coin"></i><p>Empleados Temporales</p>
+                    </a>
+                  </li>
                 </ul>
               </li>
 
