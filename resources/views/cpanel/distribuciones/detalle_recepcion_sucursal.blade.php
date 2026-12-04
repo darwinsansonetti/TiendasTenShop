@@ -976,7 +976,7 @@
                 } else {
                     mensajeVacio.classList.add('d-none');
                 }
-            }
+            } 
         }
 
         inputBuscar.addEventListener('input', filtrarProductos);
