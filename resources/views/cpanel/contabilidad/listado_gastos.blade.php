@@ -168,7 +168,7 @@
         {{-- ================================================ --}}
         <div class="card border-0 shadow-sm">
             <div class="card-header border-0 py-3" style="background:{{ $hdrBg }};">
-                <div class="d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                     <h6 class="mb-0 fw-bold text-white">
                         <i class="bi bi-list-ul me-2"></i>
                         Registro de Gastos
@@ -176,7 +176,25 @@
                             {{ $listadoGastos->count() }}
                         </span>
                     </h6>
-                    <div class="d-flex gap-2">
+                    <div class="d-flex gap-2 align-items-center">
+                        {{-- 🔍 BUSCADOR POR CATEGORÍA --}}
+                        <div class="input-group input-group-sm" style="width:260px;">
+                            <span class="input-group-text bg-white border-0">
+                                <i class="bi bi-search text-muted"></i>
+                            </span>
+                            <input type="text"
+                                   id="buscarCategoriaGasto"
+                                   class="form-control border-0"
+                                   placeholder="Buscar categoría..."
+                                   autocomplete="off"
+                                   onkeyup="filtrarTablaGastos()">
+                            <button class="btn btn-white border-0"
+                                    type="button"
+                                    onclick="limpiarBuscadorGastos()"
+                                    title="Limpiar">
+                                <i class="bi bi-x-lg text-muted"></i>
+                            </button>
+                        </div>
                         <a href="{{ route('cpanel.contabilidad.registrar_gastos') }}" 
                            class="btn btn-sm fw-semibold text-white"
                            style="background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);font-size:0.78rem;">
@@ -242,7 +260,8 @@
                                     $estatus = $gasto->Estatus ?? 2;
                                     $esEnProceso = ($estatus == 1);
                                 @endphp
-                                <tr style="border-bottom:1px solid #f1f5f9;">
+                                <tr style="border-bottom:1px solid #f1f5f9;"
+                                    data-buscador="{{ strtolower($gasto->categoria_nombre ?? 'Sin categoría') }}">
                                     <td class="ps-4">
                                         <span style="font-size:0.85rem;">{{ $gasto->FechaFormateada ?? 'N/A' }}</span>
                                     </td>
@@ -477,6 +496,98 @@
             }
         });
     }
+
+    // ================================================
+    // BUSCADOR POR CATEGORÍA (agregado)
+    // ================================================
+    function normalizarTextoBusqueda(texto) {
+        return (texto || '')
+            .toString()
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function filtrarTablaGastos() {
+        const input = document.getElementById('buscarCategoriaGasto');
+        const tabla = document.getElementById('tablaGastos');
+        if (!tabla || !input) return;
+
+        const filtro = normalizarTextoBusqueda(input.value.trim());
+        const filas = tabla.querySelectorAll('tbody tr');
+        let visibles = 0;
+
+        filas.forEach(fila => {
+            if (fila.id === 'filaSinResultadosGastos') return;
+            if (fila.querySelector('td[colspan]')) return; // fila "No hay gastos"
+
+            let textoBusqueda = fila.dataset.buscador || '';
+
+            if (!textoBusqueda) {
+                const celdas = fila.querySelectorAll('td');
+                textoBusqueda = normalizarTextoBusqueda(celdas[2]?.textContent || '');
+            }
+
+            const coincide = !filtro || textoBusqueda.includes(filtro);
+
+            if (coincide) {
+                fila.style.display = '';
+                visibles++;
+            } else {
+                fila.style.display = 'none';
+            }
+        });
+
+        manejarEstadoVacioGastos(visibles);
+    }
+
+    function limpiarBuscadorGastos() {
+        const input = document.getElementById('buscarCategoriaGasto');
+        if (input) {
+            input.value = '';
+            filtrarTablaGastos();
+            input.focus();
+        }
+    }
+
+    function manejarEstadoVacioGastos(visibles) {
+        const tabla = document.getElementById('tablaGastos');
+        if (!tabla) return;
+
+        let filaVacia = document.getElementById('filaSinResultadosGastos');
+
+        if (visibles === 0) {
+            if (!filaVacia) {
+                filaVacia = document.createElement('tr');
+                filaVacia.id = 'filaSinResultadosGastos';
+                filaVacia.innerHTML = `
+                    <td colspan="9" class="text-center py-4 text-muted">
+                        <i class="bi bi-search me-2"></i>
+                        No se encontraron gastos que coincidan con la categoría buscada.
+                    </td>
+                `;
+                tabla.querySelector('tbody').appendChild(filaVacia);
+            }
+        } else if (filaVacia) {
+            filaVacia.remove();
+        }
+    }
+
+    // Atajo "/" para enfocar el buscador (agregado)
+    document.addEventListener('DOMContentLoaded', function() {
+        const inputBuscar = document.getElementById('buscarCategoriaGasto');
+        if (inputBuscar) {
+            document.addEventListener('keydown', function(e) {
+                if (e.key === '/' && document.activeElement !== inputBuscar) {
+                    e.preventDefault();
+                    inputBuscar.focus();
+                }
+            });
+            inputBuscar.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') e.preventDefault();
+            });
+        }
+    });
 
     // ================================================
     // TOOLTIPS

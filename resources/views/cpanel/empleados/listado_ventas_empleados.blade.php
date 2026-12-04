@@ -90,6 +90,30 @@
         @if($rankingVendedor && $rankingVendedor->count() > 0)
         <!-- Card de tabla -->
         <div class="card">
+            <div class="card-header bg-white border-bottom">
+                <div class="row g-2 align-items-center">
+                    <!-- 🔍 BUSCADOR -->
+                    <div class="col-md-6">
+                        <div class="input-group input-group-sm" style="max-width: 320px;">
+                            <span class="input-group-text bg-light">
+                                <i class="bi bi-search text-muted"></i>
+                            </span>
+                            <input type="text"
+                                   id="buscarVendedorVentas"
+                                   class="form-control"
+                                   placeholder="Buscar vendedor..."
+                                   autocomplete="off"
+                                   onkeyup="filtrarTablaVentasEmpleados()">
+                            <button class="btn btn-outline-secondary"
+                                    type="button"
+                                    onclick="limpiarBuscadorVentas()"
+                                    title="Limpiar">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
             <div class="card-body p-0">
                 <div class="table-responsive" style="max-height: 600px; overflow-y: auto;">
                     <table class="table table-hover mb-0" id="tablaVentasEmpleados">
@@ -115,8 +139,13 @@
                                         $fotoPerfil,                                 // Archivo
                                         'assets/img/adminlte/img/default.png'        // Default
                                     );
+
+                                    $busqueda = ($venta->Vendedor['NombreCompleto'] ?? '') . ' ' .
+                                                ($venta->Vendedor['VendedorId'] ?? '') . ' ' .
+                                                ($venta->SucursalNombre ?? '');
                                 @endphp
-                                <tr class="align-middle">
+                                <tr class="align-middle"
+                                    data-buscador="{{ strtolower($busqueda) }}">
 
                                     <!-- Foto -->
                                     <td class="text-center">
@@ -333,7 +362,97 @@
             }
 
         })();
+
+        // Atajo "/" para enfocar el buscador (agregado)
+        const inputBuscar = document.getElementById('buscarVendedorVentas');
+        if (inputBuscar) {
+            document.addEventListener('keydown', function(e) {
+                if (e.key === '/' && document.activeElement !== inputBuscar) {
+                    e.preventDefault();
+                    inputBuscar.focus();
+                }
+            });
+            inputBuscar.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') e.preventDefault();
+            });
+        }
     });
+
+    // ==========================
+    // BUSCADOR DE VENDEDORES (agregado)
+    // ==========================
+    function normalizarTextoBusqueda(texto) {
+        return (texto || '')
+            .toString()
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function filtrarTablaVentasEmpleados() {
+        const input = document.getElementById('buscarVendedorVentas');
+        const tabla = document.getElementById('tablaVentasEmpleados');
+        if (!tabla || !input) return;
+
+        const filtro = normalizarTextoBusqueda(input.value.trim());
+        const filas = tabla.querySelectorAll('tbody tr');
+        let visibles = 0;
+
+        filas.forEach(fila => {
+            if (fila.id === 'filaSinResultadosVentas') return;
+
+            let textoBusqueda = fila.dataset.buscador || '';
+
+            if (!textoBusqueda) {
+                const celdas = fila.querySelectorAll('td');
+                const vendedor = (celdas[1]?.textContent || '') + ' ' + (celdas[3]?.textContent || '');
+                textoBusqueda = normalizarTextoBusqueda(vendedor);
+            }
+
+            const coincide = !filtro || textoBusqueda.includes(filtro);
+
+            if (coincide) {
+                fila.style.display = '';
+                visibles++;
+            } else {
+                fila.style.display = 'none';
+            }
+        });
+
+        manejarEstadoVacioVentas(visibles);
+    }
+
+    function limpiarBuscadorVentas() {
+        const input = document.getElementById('buscarVendedorVentas');
+        if (input) {
+            input.value = '';
+            filtrarTablaVentasEmpleados();
+            input.focus();
+        }
+    }
+
+    function manejarEstadoVacioVentas(visibles) {
+        const tabla = document.getElementById('tablaVentasEmpleados');
+        if (!tabla) return;
+
+        let filaVacia = document.getElementById('filaSinResultadosVentas');
+
+        if (visibles === 0) {
+            if (!filaVacia) {
+                filaVacia = document.createElement('tr');
+                filaVacia.id = 'filaSinResultadosVentas';
+                filaVacia.innerHTML = `
+                    <td colspan="8" class="text-center py-4 text-muted">
+                        <i class="bi bi-search me-2"></i>
+                        No se encontraron vendedores que coincidan con la búsqueda.
+                    </td>
+                `;
+                tabla.querySelector('tbody').appendChild(filaVacia);
+            }
+        } else if (filaVacia) {
+            filaVacia.remove();
+        }
+    }
 
 </script>
 

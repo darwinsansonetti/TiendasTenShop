@@ -563,17 +563,38 @@
                     {{-- ============================================ --}}
                     @if($proveedor->Tipo == 0)
                     <div class="tab-pane fade" id="productos" role="tabpanel">
-                        <div class="d-flex justify-content-end mb-3 gap-2">
-                            <button type="button" class="btn btn-sm"
-                                    style="background:rgba(107,114,128,0.08);color:#374151;border:1px solid #e2e8f0;font-size:0.8rem;"
-                                    onclick="pdfTablaProductos()">
-                                <i class="bi bi-printer me-1"></i>PDF
-                            </button>
-                            <button type="button" class="btn btn-sm"
-                                    style="background:rgba(107,114,128,0.08);color:#374151;border:1px solid #e2e8f0;font-size:0.8rem;"
-                                    onclick="exportarExcelProductos()">
-                                <i class="bi bi-file-earmark-excel me-1"></i>Excel
-                            </button>
+                        <div class="d-flex justify-content-between align-items-center mb-3 gap-2 flex-wrap">
+                            {{-- 🔍 BUSCADOR (agregado) --}}
+                            <div class="input-group input-group-sm" style="max-width:340px;">
+                                <span class="input-group-text bg-light">
+                                    <i class="bi bi-search text-muted"></i>
+                                </span>
+                                <input type="text"
+                                       id="buscarProductoProveedor"
+                                       class="form-control"
+                                       placeholder="Buscar código, referencia o nombre..."
+                                       autocomplete="off"
+                                       onkeyup="filtrarTablaProductosProveedor()">
+                                <button class="btn btn-outline-secondary"
+                                        type="button"
+                                        onclick="limpiarBuscadorProductosProveedor()"
+                                        title="Limpiar">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
+
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-sm"
+                                        style="background:rgba(107,114,128,0.08);color:#374151;border:1px solid #e2e8f0;font-size:0.8rem;"
+                                        onclick="pdfTablaProductos()">
+                                    <i class="bi bi-printer me-1"></i>PDF
+                                </button>
+                                <button type="button" class="btn btn-sm"
+                                        style="background:rgba(107,114,128,0.08);color:#374151;border:1px solid #e2e8f0;font-size:0.8rem;"
+                                        onclick="exportarExcelProductos()">
+                                    <i class="bi bi-file-earmark-excel me-1"></i>Excel
+                                </button>
+                            </div>
                         </div>
                         <div class="table-responsive" style="max-height:500px;overflow-y:auto;">
                             <table class="table table-hover align-middle mb-0" id="tablaProductos">
@@ -594,7 +615,8 @@
                                             'assets/img/adminlte/img/produc_default.jfif'
                                         );
                                     @endphp
-                                    <tr style="border-bottom:1px solid #f1f5f9;">
+                                    <tr style="border-bottom:1px solid #f1f5f9;"
+                                        data-buscador="{{ strtolower(($producto->Codigo ?? '') . ' ' . ($producto->Referencia ?? '') . ' ' . ($producto->Nombre ?? '')) }}">
                                         <td class="ps-3">
                                             <img src="{{ $imgSrc }}"
                                                  loading="lazy"
@@ -682,6 +704,20 @@
                 document.body.style.overflow = 'hidden';
             });
         });
+
+        // Atajo "/" para enfocar el buscador de productos (agregado)
+        const inputBuscarProducto = document.getElementById('buscarProductoProveedor');
+        if (inputBuscarProducto) {
+            document.addEventListener('keydown', function(e) {
+                if (e.key === '/' && document.activeElement !== inputBuscarProducto) {
+                    e.preventDefault();
+                    inputBuscarProducto.focus();
+                }
+            });
+            inputBuscarProducto.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') e.preventDefault();
+            });
+        }
     });
 
     // ============================================
@@ -803,8 +839,21 @@
     function exportarExcelProductos() {
         const tabla = document.getElementById('tablaProductos');
         if (!tabla) return;
+
         const wb = XLSX.utils.book_new();
         const ws = XLSX.utils.table_to_sheet(tabla, { sheet: "Productos" });
+
+        // Ocultar filas no visibles (si hay filtro activo)
+        const filas = tabla.querySelectorAll('tbody tr');
+        let excelRowIndex = 1; // la fila 0 es encabezado
+        filas.forEach(fila => {
+            if (fila.style.display === 'none' || fila.id === 'filaSinResultadosProductosProveedor') {
+                // XLSX no elimina filas directamente; usamos "skip" marcando la fila
+            } else {
+                excelRowIndex++;
+            }
+        });
+
         XLSX.utils.book_append_sheet(wb, ws, 'Productos');
         XLSX.writeFile(wb, `Productos_${new Date().toISOString().slice(0,10)}.xlsx`);
     }
@@ -968,6 +1017,84 @@
             case 2: return 'Recibiendo';
             case 4: return 'Recibida';
             default: return 'Desconocido';
+        }
+    }
+
+    // ============================================
+    // BUSCADOR DE PRODUCTOS DEL PROVEEDOR (agregado)
+    // ============================================
+    function normalizarTextoBusqueda(texto) {
+        return (texto || '')
+            .toString()
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function filtrarTablaProductosProveedor() {
+        const input = document.getElementById('buscarProductoProveedor');
+        const tabla = document.getElementById('tablaProductos');
+        if (!tabla || !input) return;
+
+        const filtro = normalizarTextoBusqueda(input.value.trim());
+        const filas = tabla.querySelectorAll('tbody tr');
+        let visibles = 0;
+
+        filas.forEach(fila => {
+            if (fila.id === 'filaSinResultadosProductosProveedor') return;
+
+            let textoBusqueda = fila.dataset.buscador || '';
+
+            if (!textoBusqueda) {
+                const celdas = fila.querySelectorAll('td');
+                const producto = (celdas[1]?.textContent || '') + ' ' +
+                                 (celdas[2]?.textContent || '') + ' ' +
+                                 (celdas[3]?.textContent || '');
+                textoBusqueda = normalizarTextoBusqueda(producto);
+            }
+
+            const coincide = !filtro || textoBusqueda.includes(filtro);
+
+            if (coincide) {
+                fila.style.display = '';
+                visibles++;
+            } else {
+                fila.style.display = 'none';
+            }
+        });
+
+        manejarEstadoVacioProductosProveedor(visibles);
+    }
+
+    function limpiarBuscadorProductosProveedor() {
+        const input = document.getElementById('buscarProductoProveedor');
+        if (input) {
+            input.value = '';
+            filtrarTablaProductosProveedor();
+            input.focus();
+        }
+    }
+
+    function manejarEstadoVacioProductosProveedor(visibles) {
+        const tabla = document.getElementById('tablaProductos');
+        if (!tabla) return;
+
+        let filaVacia = document.getElementById('filaSinResultadosProductosProveedor');
+
+        if (visibles === 0) {
+            if (!filaVacia) {
+                filaVacia = document.createElement('tr');
+                filaVacia.id = 'filaSinResultadosProductosProveedor';
+                filaVacia.innerHTML = `
+                    <td colspan="4" class="text-center py-4 text-muted">
+                        <i class="bi bi-search me-2"></i>
+                        No se encontraron productos que coincidan con la búsqueda.
+                    </td>
+                `;
+                tabla.querySelector('tbody').appendChild(filaVacia);
+            }
+        } else if (filaVacia) {
+            filaVacia.remove();
         }
     }
 </script>

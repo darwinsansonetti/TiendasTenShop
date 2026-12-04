@@ -138,7 +138,7 @@
         @if($listadoFacturas && $listadoFacturas->count() > 0)
         <div class="card border-0 shadow-sm">
             <div class="card-header border-0 py-3" style="background:{{ $hdrBg }};">
-                <div class="d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                     <h6 class="mb-0 fw-bold text-white">
                         <i class="bi bi-file-text me-2"></i>
                         Facturas Activas
@@ -147,7 +147,25 @@
                             {{ $listadoFacturas->count() }}
                         </span>
                     </h6>
-                    <div class="d-flex gap-2">
+                    <div class="d-flex gap-2 align-items-center flex-wrap">
+                        {{-- 🔍 BUSCADOR --}}
+                        <div class="input-group input-group-sm" style="width:280px;">
+                            <span class="input-group-text bg-white border-0">
+                                <i class="bi bi-search text-muted"></i>
+                            </span>
+                            <input type="text"
+                                   id="buscadorProveedor"
+                                   class="form-control border-0"
+                                   placeholder="Buscar proveedor o factura..."
+                                   autocomplete="off">
+                            <button class="btn btn-white border-0"
+                                    type="button"
+                                    id="limpiarBuscador"
+                                    title="Limpiar">
+                                <i class="bi bi-x-lg text-muted"></i>
+                            </button>
+                        </div>
+
                         <a href="{{ route('cpanel.proveedor.mercancia.registrar_facturas') }}"
                            class="btn btn-sm fw-semibold"
                            style="background:rgba(255,255,255,0.15);color:#fff;border:1px solid rgba(255,255,255,0.3);font-size:0.78rem;">
@@ -226,8 +244,14 @@
                                         $estado = 'AL DÍA';
                                         $estadoBadge = 'info';
                                     }
+
+                                    // Pre-cálculo para el data-buscador (proveedor + código + factura)
+                                    $busqueda = ($factura->proveedor_nombre ?? '') . ' ' .
+                                                ($factura->ProveedorId ?? '') . ' ' .
+                                                ($factura->Numero ?? '');
                                 @endphp
-                                <tr style="border-bottom:1px solid #f1f5f9;">
+                                <tr style="border-bottom:1px solid #f1f5f9;"
+                                    data-buscador="{{ strtolower($busqueda) }}">
                                     <td class="ps-4 py-3">
                                         <div>
                                             <p class="mb-0 fw-semibold text-dark">{{ $factura->proveedor_nombre ?? 'N/A' }}</p>
@@ -387,36 +411,54 @@
         });
 
         // ==========================
-        // BUSCADOR DE PROVEEDORES
+        // BUSCADOR DE PROVEEDORES / FACTURAS
         // ==========================
         const buscador = document.getElementById('buscadorProveedor');
         const tabla = document.getElementById('tablaCuentas');
         const limpiarBtn = document.getElementById('limpiarBuscador');
 
+        function normalizarTexto(texto) {
+            return (texto || '')
+                .toString()
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '');
+        }
+
         if (buscador && tabla) {
             function filtrarTabla() {
-                const textoBusqueda = buscador.value.toLowerCase().trim();
+                const filtro = normalizarTexto(buscador.value.trim());
                 const filas = tabla.querySelectorAll('tbody tr');
                 let filasVisibles = 0;
 
                 filas.forEach(fila => {
-                    const celdaNombre = fila.children[0];
-                    if (celdaNombre) {
-                        const textoNombre = celdaNombre.textContent.toLowerCase();
+                    if (fila.id === 'mensajeNoResultados') return;
 
-                        if (textoBusqueda === '' || textoNombre.includes(textoBusqueda)) {
-                            fila.style.display = '';
-                            filasVisibles++;
-                        } else {
-                            fila.style.display = 'none';
-                        }
+                    let textoBusqueda = fila.dataset.buscador || '';
+
+                    if (!textoBusqueda) {
+                        const celdaProveedor = fila.children[0];
+                        const celdaFactura   = fila.children[1];
+                        textoBusqueda = normalizarTexto(
+                            (celdaProveedor?.textContent || '') + ' ' +
+                            (celdaFactura?.textContent || '')
+                        );
+                    }
+
+                    const coincide = !filtro || textoBusqueda.includes(filtro);
+
+                    if (coincide) {
+                        fila.style.display = '';
+                        filasVisibles++;
+                    } else {
+                        fila.style.display = 'none';
                     }
                 });
 
                 const tbody = tabla.querySelector('tbody');
                 let mensajeNoResultados = document.getElementById('mensajeNoResultados');
 
-                if (filasVisibles === 0 && textoBusqueda !== '') {
+                if (filasVisibles === 0 && filtro !== '') {
                     if (!mensajeNoResultados) {
                         mensajeNoResultados = document.createElement('tr');
                         mensajeNoResultados.id = 'mensajeNoResultados';
@@ -428,6 +470,15 @@
                             </td>
                         `;
                         tbody.appendChild(mensajeNoResultados);
+                    } else {
+                        // Actualizar el mensaje con el valor actual del buscador
+                        const td = mensajeNoResultados.querySelector('td');
+                        if (td) {
+                            td.innerHTML = `
+                                <i class="bi bi-search me-2"></i>
+                                No se encontraron facturas del proveedor "${buscador.value}"
+                            `;
+                        }
                     }
                 } else if (mensajeNoResultados) {
                     mensajeNoResultados.remove();
@@ -443,6 +494,19 @@
                     buscador.focus();
                 });
             }
+
+            // Atajo "/" para enfocar el buscador
+            document.addEventListener('keydown', function(e) {
+                if (e.key === '/' && document.activeElement !== buscador) {
+                    e.preventDefault();
+                    buscador.focus();
+                }
+            });
+
+            // Enter no debe recargar la página
+            buscador.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') e.preventDefault();
+            });
         }
     });
 

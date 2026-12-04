@@ -113,8 +113,28 @@
         <!-- Card de tabla -->
         <div class="card border-0 shadow-sm">
             <div class="card-header bg-white border-bottom">
-                <div class="row g-2">
-                    <div class="col-12 text-end">
+                <div class="row g-2 align-items-center">
+                    <div class="col-md-6">
+                        <!-- 🔍 BUSCADOR -->
+                        <div class="input-group input-group-sm" style="max-width: 320px;">
+                            <span class="input-group-text bg-light">
+                                <i class="bi bi-search text-muted"></i>
+                            </span>
+                            <input type="text"
+                                   id="buscarProductoDetalle"
+                                   class="form-control"
+                                   placeholder="Buscar código o descripción..."
+                                   autocomplete="off"
+                                   onkeyup="filtrarTablaDetalles()">
+                            <button class="btn btn-outline-secondary"
+                                    type="button"
+                                    onclick="limpiarBuscadorDetalles()"
+                                    title="Limpiar">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="col-md-6 text-end">
                         <div class="btn-group">
                             <button type="button" class="btn btn-outline-secondary btn-sm" onclick="pdfTablaVentasProducto()">
                                 <i class="fas fa-print me-1"></i>PDF
@@ -164,7 +184,7 @@
                                     $diasTranscurridos = $producto['DiasDesdeActualizacion'];
                                 @endphp
 
-                                <tr>
+                                <tr data-buscador="{{ strtolower($codigo . ' ' . $descripcion) }}">
                                     <td class="text-center">
                                         <div class="position-relative">
                                             <img src="{{ $urlImagen }}" 
@@ -1128,6 +1148,99 @@
         // Agregar nuevo modal
         document.body.insertAdjacentHTML('beforeend', modalHtml);
     }
+
+    // ==========================
+    // BUSCADOR DE PRODUCTOS (agregado)
+    // ==========================
+    function normalizarTextoBusqueda(texto) {
+        return (texto || '')
+            .toString()
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function filtrarTablaDetalles() {
+        const input = document.getElementById('buscarProductoDetalle');
+        const tabla = document.getElementById('tablaDetalles');
+
+        if (!tabla || !input) return;
+
+        const filtro = normalizarTextoBusqueda(input.value.trim());
+        const filas = tabla.querySelectorAll('tbody tr');
+        let visibles = 0;
+
+        filas.forEach(fila => {
+            if (fila.id === 'filaSinResultadosDetalles') return;
+
+            let textoBusqueda = fila.dataset.buscador || '';
+
+            if (!textoBusqueda) {
+                const celdas = fila.querySelectorAll('td');
+                const producto = celdas[1]?.textContent || '';
+                textoBusqueda = normalizarTextoBusqueda(producto);
+            }
+
+            const coincide = !filtro || textoBusqueda.includes(filtro);
+
+            if (coincide) {
+                fila.style.display = '';
+                visibles++;
+            } else {
+                fila.style.display = 'none';
+            }
+        });
+
+        manejarEstadoVacioDetalles(visibles);
+    }
+
+    function limpiarBuscadorDetalles() {
+        const input = document.getElementById('buscarProductoDetalle');
+        if (input) {
+            input.value = '';
+            filtrarTablaDetalles();
+            input.focus();
+        }
+    }
+
+    function manejarEstadoVacioDetalles(visibles) {
+        const tabla = document.getElementById('tablaDetalles');
+        if (!tabla) return;
+
+        let filaVacia = document.getElementById('filaSinResultadosDetalles');
+
+        if (visibles === 0) {
+            if (!filaVacia) {
+                filaVacia = document.createElement('tr');
+                filaVacia.id = 'filaSinResultadosDetalles';
+                filaVacia.innerHTML = `
+                    <td colspan="9" class="text-center py-4 text-muted">
+                        <i class="bi bi-search me-2"></i>
+                        No se encontraron productos que coincidan con la búsqueda.
+                    </td>
+                `;
+                tabla.querySelector('tbody').appendChild(filaVacia);
+            }
+        } else if (filaVacia) {
+            filaVacia.remove();
+        }
+    }
+
+    // Atajo "/" para enfocar el buscador (agregado)
+    document.addEventListener('DOMContentLoaded', function() {
+        const inputBuscar = document.getElementById('buscarProductoDetalle');
+        if (inputBuscar) {
+            document.addEventListener('keydown', function(e) {
+                if (e.key === '/' && document.activeElement !== inputBuscar) {
+                    e.preventDefault();
+                    inputBuscar.focus();
+                }
+            });
+            inputBuscar.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') e.preventDefault();
+            });
+        }
+    });
 
 </script>
 

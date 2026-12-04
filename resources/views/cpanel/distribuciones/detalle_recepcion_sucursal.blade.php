@@ -268,9 +268,35 @@
                                     </div>
                                 </div>
 
+                                {{-- ✅ NUEVO: Buscador de productos --}}
+                                <div class="card mb-3 border-secondary">
+                                    <div class="card-body py-2">
+                                        <div class="row align-items-center">
+                                            <div class="col-md-6">
+                                                <div class="input-group">
+                                                    <span class="input-group-text bg-white">
+                                                        <i class="bi bi-search text-secondary"></i>
+                                                    </span>
+                                                    <input type="text"
+                                                           id="buscarProductoRecepcion"
+                                                           class="form-control"
+                                                           placeholder="Buscar por código o descripción..."
+                                                           autocomplete="off">
+                                                    <button class="btn btn-outline-secondary" type="button" id="btnLimpiarBusquedaRecepcion" title="Limpiar búsqueda">
+                                                        <i class="bi bi-x-lg"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-6 text-md-end mt-2 mt-md-0">
+                                                <small class="text-muted" id="contadorBusquedaRecepcion"></small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
                                 {{-- Tabla de productos --}}
                                 <div class="table-responsive">
-                                    <table class="table table-bordered table-striped">
+                                    <table class="table table-bordered table-striped" id="tablaProductosRecepcion">
                                         <thead class="table-dark">
                                             <tr>
                                                 <th style="width: 60px;">Foto</th>
@@ -378,6 +404,12 @@
                                             @endforelse
                                         </tbody>
                                     </table>
+                                </div>
+
+                                {{-- ✅ NUEVO: Mensaje cuando no hay resultados de búsqueda --}}
+                                <div id="sinResultadosRecepcion" class="text-center py-4 d-none">
+                                    <i class="bi bi-search fs-1 text-muted"></i>
+                                    <p class="mb-0 text-muted mt-2">No se encontraron productos con ese criterio de búsqueda</p>
                                 </div>
 
                             </div>
@@ -888,5 +920,80 @@
             }
         });
     });
+
+    // ============================================
+    // ✅ NUEVO: BUSCADOR DE PRODUCTOS (Paso 2)
+    // ============================================
+    (function() {
+        const inputBuscar  = document.getElementById('buscarProductoRecepcion');
+        const btnLimpiar   = document.getElementById('btnLimpiarBusquedaRecepcion');
+        const contador     = document.getElementById('contadorBusquedaRecepcion');
+        const tabla        = document.getElementById('tablaProductosRecepcion');
+        const mensajeVacio = document.getElementById('sinResultadosRecepcion');
+
+        if (!inputBuscar || !tabla) return;
+
+        function filtrarProductos() {
+            const termino = inputBuscar.value.toLowerCase().trim();
+            const filas   = tabla.querySelectorAll('tbody tr');
+            let visibles  = 0;
+            let total     = 0;
+
+            filas.forEach(fila => {
+                // Ignorar la fila de "sin productos" (tiene td con colspan)
+                if (fila.querySelector('td[colspan]')) return;
+
+                total++;
+
+                // Columnas: [0]=Foto, [1]=Código, [2]=Descripción
+                const celdaCodigo = fila.cells[1];
+                const celdaDesc   = fila.cells[2];
+
+                const textoCodigo = (celdaCodigo?.textContent || '').toLowerCase();
+                const textoDesc   = (celdaDesc?.textContent || '').toLowerCase();
+
+                const coincide = termino === ''
+                    || textoCodigo.includes(termino)
+                    || textoDesc.includes(termino);
+
+                fila.style.display = coincide ? '' : 'none';
+                if (coincide) visibles++;
+            });
+
+            // Contador
+            if (contador) {
+                if (termino === '') {
+                    contador.textContent = '';
+                } else {
+                    contador.textContent = `Mostrando ${visibles} de ${total} productos`;
+                }
+            }
+
+            // Mensaje vacío
+            if (mensajeVacio) {
+                if (visibles === 0 && total > 0) {
+                    mensajeVacio.classList.remove('d-none');
+                } else {
+                    mensajeVacio.classList.add('d-none');
+                }
+            }
+        }
+
+        inputBuscar.addEventListener('input', filtrarProductos);
+
+        btnLimpiar?.addEventListener('click', function() {
+            inputBuscar.value = '';
+            filtrarProductos();
+            inputBuscar.focus();
+        });
+
+        // ESC para limpiar
+        inputBuscar.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                inputBuscar.value = '';
+                filtrarProductos();
+            }
+        });
+    })();
 </script>
 @endsection

@@ -90,22 +90,44 @@
         @if($rankingVendedor && $rankingVendedor->count() > 0)
         <!-- Card de tabla -->
         <div class="card">
-            <div class="card-header d-flex justify-content-between align-items-center">
+            <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <h3 class="card-title mb-0">
                     <i class="fas fa-box me-2"></i>Ranking Vendedores (Ordenado por Unidades Vendidas)
                 </h3>
                 
-                <div class="btn-group ms-auto">  <!-- ms-auto empuja a la derecha -->
-                    <button type="button"
-                            class="btn btn-outline-secondary btn-sm"
-                            onclick="pdfTablaRanking()">
-                        <i class="fas fa-print me-1"></i>PDF
-                    </button>
-                    <button type="button"
-                            class="btn btn-outline-secondary btn-sm"
-                            onclick="exportarExcelRanking()">
-                        <i class="fas fa-file-excel me-1"></i>Excel
-                    </button>
+                <div class="d-flex align-items-center gap-2 ms-auto">
+                    <!-- 🔍 BUSCADOR -->
+                    <div class="input-group input-group-sm" style="width: 280px;">
+                        <span class="input-group-text bg-light">
+                            <i class="bi bi-search text-muted"></i>
+                        </span>
+                        <input type="text"
+                               id="buscarVendedor"
+                               class="form-control"
+                               placeholder="Buscar vendedor..."
+                               autocomplete="off"
+                               onkeyup="filtrarTablaVendedores()">
+                        <button class="btn btn-outline-secondary"
+                                type="button"
+                                onclick="limpiarBuscadorVendedores()"
+                                title="Limpiar">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    </div>
+
+                    <!-- Botones exportar -->
+                    <div class="btn-group">
+                        <button type="button"
+                                class="btn btn-outline-secondary btn-sm"
+                                onclick="pdfTablaRanking()">
+                            <i class="fas fa-print me-1"></i>PDF
+                        </button>
+                        <button type="button"
+                                class="btn btn-outline-secondary btn-sm"
+                                onclick="exportarExcelRanking()">
+                            <i class="fas fa-file-excel me-1"></i>Excel
+                        </button>
+                    </div>
                 </div>
             </div>
             <div class="card-body p-0">
@@ -135,7 +157,8 @@
                                         'assets/img/adminlte/img/default.png'
                                     );
                                 @endphp
-                                <tr class="align-middle">
+                                <tr class="align-middle"
+                                    data-buscador="{{ strtolower(($vendedor->Vendedor['NombreCompleto'] ?? '') . ' ' . ($vendedor->Vendedor['VendedorId'] ?? '') . ' ' . ($vendedor->SucursalNombre ?? '')) }}">
                                     <!-- Ranking estilo tarjeta -->
                                 <td class="text-center">
                                     @if($vendedor->ranking == 1)
@@ -287,7 +310,8 @@
                     <div class="col-md-4 text-center">
                         <small class="text-muted">
                             <i class="fas fa-users me-1"></i>
-                            Total Vendedores: {{ $rankingVendedor->count() }}
+                            Mostrando <span id="contadorVendedores">{{ $rankingVendedor->count() }}</span>
+                            de {{ $rankingVendedor->count() }} vendedores
                         </small>
                     </div>
                     <div class="col-md-4 text-end">
@@ -338,13 +362,6 @@
 <script>
     document.addEventListener("DOMContentLoaded", function() {
 
-        // // Verificar si hay alguna sucursal seleccionada
-        // const sucursalId = {{ session('sucursal_id', 0) }};
-
-        // if (sucursalId === 0) {
-        //     showToast('Seleccione una Sucursal', 'danger');
-        // }
-
         var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
         var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
             return new bootstrap.Tooltip(tooltipTriggerEl)
@@ -369,7 +386,7 @@
         // ORDENAR TABLA POR CLIC EN TH
         // ==========================
         (function() {
-            const tabla = document.getElementById('tablaVentasEmpleados');
+            const tabla = document.getElementById('tablaRankingVendedores');
             if (!tabla) return;
 
             const ths = tabla.querySelectorAll('thead th');
@@ -380,7 +397,7 @@
                 const texto = th.textContent.trim().toLowerCase();
 
                 // Evitar columnas que no queremos ordenar
-                if (texto.includes('accion') || th.querySelector('input[type="checkbox"]') || texto.includes('imagen')) return;
+                if (texto.includes('accion') || texto.includes('acción') || texto.includes('foto')) return;
 
                 th.style.cursor = 'pointer';
 
@@ -422,32 +439,118 @@
                     return td.dataset.order;
                 }
 
-                // 2️⃣ Paralelo
-                const paralelo = td.querySelector('[id^="paralelo-"]');
-                if (paralelo) {
-                    return paralelo.textContent.replace('P:', '').replace('$','').trim();
-                }
-
-                // 3️⃣ Precio
-                const precio = td.querySelector('.precioPVP');
-                if (precio) {
-                    return precio.textContent.replace('$','').trim();
-                }
-
-                // 4️⃣ Badge (texto)
+                // 2️⃣ Badge (texto)
                 const badge = td.querySelector('.badge');
                 if (badge) {
                     return badge.textContent.trim();
                 }
 
-                // 5️⃣ Texto plano
+                // 3️⃣ Texto plano
                 return td.textContent.trim();
             }
 
         })();
+
+        // Atajo "/" para enfocar el buscador
+        const inputBuscar = document.getElementById('buscarVendedor');
+        if (inputBuscar) {
+            document.addEventListener('keydown', function (e) {
+                if (e.key === '/' && document.activeElement !== inputBuscar) {
+                    e.preventDefault();
+                    inputBuscar.focus();
+                }
+            });
+            inputBuscar.addEventListener('keypress', function (e) {
+                if (e.key === 'Enter') e.preventDefault();
+            });
+        }
     });
 
-    // EXPORTAR A EXCEL - Ranking de Vendedores (optimizado)
+    // ==========================
+    // BUSCADOR DE VENDEDORES
+    // ==========================
+    function normalizarTexto(texto) {
+        return (texto || '')
+            .toString()
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function filtrarTablaVendedores() {
+        const input    = document.getElementById('buscarVendedor');
+        const tabla    = document.getElementById('tablaRankingVendedores');
+        const contador = document.getElementById('contadorVendedores');
+
+        if (!tabla || !input) return;
+
+        const filtro = normalizarTexto(input.value.trim());
+        const filas  = tabla.querySelectorAll('tbody tr');
+
+        let visibles = 0;
+
+        filas.forEach(fila => {
+            if (fila.id === 'filaSinResultadosRanking') return;
+
+            let textoBusqueda = fila.dataset.buscador || '';
+
+            if (!textoBusqueda) {
+                const celdas   = fila.querySelectorAll('td');
+                const vendedor = celdas[2]?.textContent || '';
+                const sucursal = celdas[3]?.textContent || '';
+                textoBusqueda  = normalizarTexto(`${vendedor} ${sucursal}`);
+            }
+
+            const coincide = !filtro || textoBusqueda.includes(filtro);
+
+            if (coincide) {
+                fila.style.display = '';
+                visibles++;
+            } else {
+                fila.style.display = 'none';
+            }
+        });
+
+        if (contador) contador.textContent = visibles;
+
+        manejarEstadoVacioRanking(visibles);
+    }
+
+    function limpiarBuscadorVendedores() {
+        const input = document.getElementById('buscarVendedor');
+        if (input) {
+            input.value = '';
+            filtrarTablaVendedores();
+            input.focus();
+        }
+    }
+
+    function manejarEstadoVacioRanking(visibles) {
+        const tabla = document.getElementById('tablaRankingVendedores');
+        if (!tabla) return;
+
+        let filaVacia = document.getElementById('filaSinResultadosRanking');
+
+        if (visibles === 0) {
+            if (!filaVacia) {
+                filaVacia = document.createElement('tr');
+                filaVacia.id = 'filaSinResultadosRanking';
+                filaVacia.innerHTML = `
+                    <td colspan="8" class="text-center py-4 text-muted">
+                        <i class="bi bi-search me-2"></i>
+                        No se encontraron vendedores que coincidan con la búsqueda.
+                    </td>
+                `;
+                tabla.querySelector('tbody').appendChild(filaVacia);
+            }
+        } else if (filaVacia) {
+            filaVacia.remove();
+        }
+    }
+
+    // ==========================
+    // EXPORTAR A EXCEL - Ranking
+    // ==========================
     function exportarExcelRanking() {
         const tabla = document.getElementById('tablaRankingVendedores');
         if (!tabla) {
@@ -456,43 +559,37 @@
         }
 
         const datos = [];
-
-        // Encabezados - SOLO las columnas que queremos
         const headers = ['Nro', 'Vendedor', 'Sucursal', 'Unidades', 'Ventas USD'];
         datos.push(headers);
 
-        // Filas
         tabla.querySelectorAll('tbody tr').forEach(fila => {
+            if (fila.style.display === 'none') return;
+            if (fila.id === 'filaSinResultadosRanking') return;
+
             const celdas = fila.querySelectorAll('td');
             
-            // Extraer Nro Ranking (columna 0)
             let nroRanking = '';
             const rankingCell = celdas[0];
             const rankingNumero = rankingCell.querySelector('h5, h6, .badge');
             nroRanking = rankingNumero ? rankingNumero.textContent.trim() : rankingCell.textContent.trim();
             
-            // Extraer Vendedor (columna 2 - nombre + código)
             const vendedorCell = celdas[2];
             const nombreVendedor = vendedorCell.querySelector('strong')?.textContent.trim() || '';
             const codigoVendedor = vendedorCell.querySelector('small')?.textContent.replace('Vendedor ID:', '').trim() || '';
             const vendedorCompleto = `${nombreVendedor} (${codigoVendedor})`;
             
-            // Extraer Sucursal (columna 3)
             const sucursalCell = celdas[3];
             const sucursalTexto = sucursalCell.querySelector('.badge')?.textContent.replace('Tienda:', '').trim() || 
                                 sucursalCell.textContent.trim();
             
-            // Extraer Unidades (columna 4)
             const unidadesCell = celdas[4];
             const unidadesTexto = unidadesCell.querySelector('.badge')?.textContent || unidadesCell.textContent.trim();
             const unidades = parseInt(unidadesTexto.replace(/\./g, '')) || 0;
             
-            // Extraer Ventas USD (columna 5)
             const ventasCell = celdas[5];
             const ventasTexto = ventasCell.textContent.replace('$', '').replace(/\./g, '').replace(',', '.').trim();
             const ventas = parseFloat(ventasTexto) || 0;
             
-            // Agregar fila SOLO con las columnas seleccionadas
             datos.push([
                 nroRanking,
                 vendedorCompleto,
@@ -502,11 +599,9 @@
             ]);
         });
 
-        // Crear Excel
         const wb = XLSX.utils.book_new();
         const ws = XLSX.utils.aoa_to_sheet(datos);
 
-        // Auto ancho columnas
         const maxColLengths = [];
         datos.forEach(row => {
             row.forEach((cell, colIndex) => {
@@ -522,7 +617,9 @@
         XLSX.writeFile(wb, `Ranking_Vendedores_${fecha}.xlsx`);
     }
 
-    // EXPORTAR A PDF - Ranking de Vendedores (optimizado)
+    // ==========================
+    // EXPORTAR A PDF - Ranking
+    // ==========================
     function pdfTablaRanking() {
         const tabla = document.getElementById('tablaRankingVendedores');
         if (!tabla) {
@@ -533,65 +630,51 @@
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF('landscape');
 
-        // Título
-        const fechaActual = new Date().toLocaleDateString('es-ES', {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric'
-        });
-        
         doc.setFontSize(16);
         doc.setTextColor(41, 128, 185);
         doc.text('Ranking de Vendedores', 14, 15);
         
-        // Subtítulo con período (extraer del footer)
         const periodoText = document.querySelector('.card-footer small i.fa-calendar-alt')?.parentElement?.textContent?.trim() || 
                         'Período seleccionado';
         doc.setFontSize(10);
         doc.setTextColor(100, 100, 100);
         doc.text(periodoText, 14, 22);
 
-        // Preparar datos para la tabla
         const headers = [['#', 'Vendedor', 'Sucursal', 'Unidades', 'Ventas USD']];
         const datos = [];
 
-        // Variables para totales
         let totalUnidades = 0;
         let totalVentas = 0;
 
         tabla.querySelectorAll('tbody tr').forEach(fila => {
+            if (fila.style.display === 'none') return;
+            if (fila.id === 'filaSinResultadosRanking') return;
+
             const celdas = fila.querySelectorAll('td');
             
-            // Nro Ranking
             const rankingCell = celdas[0];
             const rankingNumero = rankingCell.querySelector('h5, h6, .badge')?.textContent.trim() || 
                                 rankingCell.textContent.trim();
             
-            // Vendedor
             const vendedorCell = celdas[2];
             const nombreVendedor = vendedorCell.querySelector('strong')?.textContent.trim() || '';
             const codigoVendedor = vendedorCell.querySelector('small')?.textContent.replace(/[^0-9A-Za-z]/g, '') || '';
             
-            // Sucursal
             const sucursalCell = celdas[3];
             const sucursalTexto = sucursalCell.querySelector('.badge')?.textContent.replace('Tienda:', '').trim() || 
                                 sucursalCell.textContent.trim();
             
-            // Unidades
             const unidadesCell = celdas[4];
             const unidadesTexto = unidadesCell.querySelector('.badge')?.textContent || unidadesCell.textContent.trim();
             const unidades = parseInt(unidadesTexto.replace(/\./g, '')) || 0;
             
-            // Ventas
             const ventasCell = celdas[5];
             const ventasTexto = ventasCell.textContent.replace('$', '').replace(/\./g, '').replace(',', '.').trim();
             const ventas = parseFloat(ventasTexto) || 0;
             
-            // Acumular totales
             totalUnidades += unidades;
             totalVentas += ventas;
             
-            // Agregar fila
             datos.push([
                 rankingNumero,
                 `${nombreVendedor}\n${codigoVendedor}`,
@@ -601,7 +684,6 @@
             ]);
         });
 
-        // Generar tabla en PDF
         doc.autoTable({
             head: headers,
             body: datos,
@@ -630,7 +712,6 @@
             },
             margin: { left: 14, right: 14 },
             didDrawPage: function(data) {
-                // Número de página
                 doc.setFontSize(8);
                 doc.setTextColor(150);
                 doc.text(
@@ -641,7 +722,6 @@
             }
         });
 
-        // Agregar fila de totales
         const finalY = doc.lastAutoTable.finalY + 10;
         
         doc.setFontSize(10);
@@ -657,7 +737,6 @@
         doc.setTextColor(100);
         doc.text(`Total Vendedores: ${datos.length}`, 14, finalY + 8);
         
-        // Fecha de generación
         const fechaGeneracion = new Date().toLocaleString('es-VE', {
             day: '2-digit',
             month: '2-digit',

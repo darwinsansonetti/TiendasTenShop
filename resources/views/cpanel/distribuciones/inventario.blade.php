@@ -44,7 +44,26 @@
                     <h6 class="mb-0 fw-bold text-white">
                         <i class="bi bi-box-seam me-2"></i>Listado de Productos
                     </h6>
-                    <div class="d-flex align-items-center gap-2">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        {{-- 🔍 BUSCADOR --}}
+                        <div class="input-group input-group-sm" style="width:280px;">
+                            <span class="input-group-text bg-white border-0">
+                                <i class="bi bi-search text-muted"></i>
+                            </span>
+                            <input type="text"
+                                   id="buscarProductoInventario"
+                                   class="form-control border-0"
+                                   placeholder="Buscar código, referencia o descripción..."
+                                   autocomplete="off"
+                                   onkeyup="filtrarTablaInventario()">
+                            <button class="btn btn-white border-0"
+                                    type="button"
+                                    onclick="limpiarBuscadorInventario()"
+                                    title="Limpiar">
+                                <i class="bi bi-x-lg text-muted"></i>
+                            </button>
+                        </div>
+
                         {{-- Botón Exportar Excel --}}
                         <button onclick="exportarExcel()" 
                                 class="btn btn-sm text-white"
@@ -97,8 +116,14 @@
                                 } else {
                                     $estatus = ['texto' => 'Disponible', 'clase' => 'badge bg-success text-white'];
                                 }
+
+                                // Pre-cálculo para el data-buscador
+                                $busqueda = ($producto->Codigo ?? '') . ' ' .
+                                            ($producto->Referencia ?? '') . ' ' .
+                                            ($producto->Descripcion ?? '');
                             @endphp
-                            <tr style="border-bottom:1px solid #f1f5f9;">
+                            <tr style="border-bottom:1px solid #f1f5f9;"
+                                data-buscador="{{ strtolower($busqueda) }}">
                                 <td class="ps-4">
                                     <img src="{{ $imgSrc }}" 
                                          loading="lazy"
@@ -149,7 +174,8 @@
                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <div>
                         <span class="text-muted" style="font-size:0.85rem;">
-                            Mostrando <strong>{{ $productos->count() }}</strong> productos
+                            Mostrando <strong id="contadorVisibles">{{ $productos->count() }}</strong>
+                            de <strong>{{ $productos->count() }}</strong> productos
                         </span>
                     </div>
                     <div>
@@ -175,32 +201,113 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
 <script>
-    // Función para buscar en la tabla
-    function buscarProducto() {
-        const input = document.getElementById('buscarInput');
-        if (!input) return;
-        
-        const filter = input.value.toUpperCase();
-        const table = document.querySelector('table tbody');
-        const rows = table.getElementsByTagName('tr');
-        
-        for (let i = 0; i < rows.length; i++) {
-            const cells = rows[i].getElementsByTagName('td');
-            let found = false;
-            
-            for (let j = 1; j < cells.length; j++) {
-                const textValue = cells[j].textContent || cells[j].innerText;
-                if (textValue.toUpperCase().indexOf(filter) > -1) {
-                    found = true;
-                    break;
-                }
+    // ==========================
+    // BUSCADOR DE PRODUCTOS
+    // ==========================
+    function normalizarTexto(texto) {
+        return (texto || '')
+            .toString()
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function filtrarTablaInventario() {
+        const input = document.getElementById('buscarProductoInventario');
+        const tabla = document.getElementById('tablaInventario');
+        const contador = document.getElementById('contadorVisibles');
+        if (!tabla || !input) return;
+
+        const filtro = normalizarTexto(input.value.trim());
+        const filas = tabla.querySelectorAll('tbody tr');
+        let visibles = 0;
+
+        filas.forEach(fila => {
+            if (fila.id === 'filaSinResultadosInventario') return;
+            if (fila.querySelector('td[colspan]')) return; // fila vacía de Blade
+
+            let textoBusqueda = fila.dataset.buscador || '';
+
+            if (!textoBusqueda) {
+                const celdas = fila.querySelectorAll('td');
+                const producto = (celdas[1]?.textContent || '') + ' ' +
+                                 (celdas[2]?.textContent || '') + ' ' +
+                                 (celdas[3]?.textContent || '');
+                textoBusqueda = normalizarTexto(producto);
             }
-            
-            rows[i].style.display = found ? '' : 'none';
+
+            const coincide = !filtro || textoBusqueda.includes(filtro);
+
+            if (coincide) {
+                fila.style.display = '';
+                visibles++;
+            } else {
+                fila.style.display = 'none';
+            }
+        });
+
+        if (contador) contador.textContent = visibles;
+        manejarEstadoVacioInventario(visibles);
+    }
+
+    function limpiarBuscadorInventario() {
+        const input = document.getElementById('buscarProductoInventario');
+        if (input) {
+            input.value = '';
+            filtrarTablaInventario();
+            input.focus();
         }
     }
 
-    // Función para ordenar la tabla
+    function manejarEstadoVacioInventario(visibles) {
+        const tabla = document.getElementById('tablaInventario');
+        if (!tabla) return;
+
+        let filaVacia = document.getElementById('filaSinResultadosInventario');
+
+        if (visibles === 0) {
+            if (!filaVacia) {
+                filaVacia = document.createElement('tr');
+                filaVacia.id = 'filaSinResultadosInventario';
+                filaVacia.innerHTML = `
+                    <td colspan="7" class="text-center py-4 text-muted">
+                        <i class="bi bi-search me-2"></i>
+                        No se encontraron productos que coincidan con la búsqueda.
+                    </td>
+                `;
+                tabla.querySelector('tbody').appendChild(filaVacia);
+            }
+        } else if (filaVacia) {
+            filaVacia.remove();
+        }
+    }
+
+    // Atajo "/" para enfocar el buscador
+    document.addEventListener('DOMContentLoaded', function () {
+        const inputBuscar = document.getElementById('buscarProductoInventario');
+        if (inputBuscar) {
+            document.addEventListener('keydown', function (e) {
+                if (e.key === '/' && document.activeElement !== inputBuscar) {
+                    e.preventDefault();
+                    inputBuscar.focus();
+                }
+            });
+            inputBuscar.addEventListener('keypress', function (e) {
+                if (e.key === 'Enter') e.preventDefault();
+            });
+        }
+    });
+
+    // ==========================
+    // FUNCIÓN PARA BUSCAR (compatibilidad)
+    // ==========================
+    function buscarProducto() {
+        filtrarTablaInventario();
+    }
+
+    // ==========================
+    // FUNCIÓN PARA ORDENAR
+    // ==========================
     function ordenarTabla(columna) {
         const table = document.querySelector('table');
         const tbody = table.getElementsByTagName('tbody')[0];
@@ -228,7 +335,9 @@
         rows.forEach(row => tbody.appendChild(row));
     }
 
-    // Función para hacer zoom en la imagen
+    // ==========================
+    // ZOOM DE IMAGEN
+    // ==========================
     function zoomImagen(element) {
         const imgSrc = element.getAttribute('data-full-image') || element.src;
         const description = element.getAttribute('data-description') || 'Producto';
@@ -245,9 +354,10 @@
         });
     }
 
-    // ✅ EXPORTAR A EXCEL
+    // ==========================
+    // EXPORTAR A EXCEL
+    // ==========================
     function exportarExcel() {
-        // Mostrar loading
         Swal.fire({
             title: 'Generando Excel...',
             text: 'Por favor espera',
@@ -256,21 +366,18 @@
         });
 
         try {
-            // Obtener datos de la tabla
             const table = document.querySelector('table');
             const rows = table.querySelectorAll('tbody tr');
             
-            // Crear array de datos
             const data = [];
-            
-            // Encabezados
             data.push(['CÓDIGO', 'REFERENCIA', 'DESCRIPCIÓN', 'EXISTENCIA', 'COSTO', 'ESTATUS']);
             
-            // Datos
             rows.forEach(row => {
+                if (row.style.display === 'none') return;
+                if (row.id === 'filaSinResultadosInventario') return;
+
                 const cells = row.querySelectorAll('td');
                 if (cells.length > 0) {
-                    // Omitir columna de foto (índice 0)
                     const codigo = cells[1]?.textContent.trim() || 'N/A';
                     const referencia = cells[2]?.textContent.trim() || 'N/A';
                     const descripcion = cells[3]?.textContent.trim() || 'N/A';
@@ -282,23 +389,20 @@
                 }
             });
 
-            // Crear libro de Excel
             const wb = XLSX.utils.book_new();
             const ws = XLSX.utils.aoa_to_sheet(data);
             
-            // Ajustar ancho de columnas
             ws['!cols'] = [
-                { wch: 15 }, // CÓDIGO
-                { wch: 15 }, // REFERENCIA
-                { wch: 40 }, // DESCRIPCIÓN
-                { wch: 12 }, // EXISTENCIA
-                { wch: 15 }, // COSTO
-                { wch: 15 }  // ESTATUS
+                { wch: 15 },
+                { wch: 15 },
+                { wch: 40 },
+                { wch: 12 },
+                { wch: 15 },
+                { wch: 15 }
             ];
 
             XLSX.utils.book_append_sheet(wb, ws, 'Inventario');
             
-            // Generar archivo
             const filename = `Inventario_Almacen_${new Date().toISOString().slice(0,10)}.xlsx`;
             XLSX.writeFile(wb, filename);
             
@@ -320,9 +424,10 @@
         }
     }
 
-    // ✅ EXPORTAR A PDF
+    // ==========================
+    // EXPORTAR A PDF
+    // ==========================
     function exportarPDF() {
-        // Mostrar loading
         Swal.fire({
             title: 'Generando PDF...',
             text: 'Por favor espera',
@@ -331,18 +436,17 @@
         });
 
         try {
-            // Obtener datos de la tabla
             const table = document.querySelector('table');
             const rows = table.querySelectorAll('tbody tr');
             
-            // Crear array de datos para el PDF
             const data = [];
             
-            // Datos
             rows.forEach(row => {
+                if (row.style.display === 'none') return;
+                if (row.id === 'filaSinResultadosInventario') return;
+
                 const cells = row.querySelectorAll('td');
                 if (cells.length > 0) {
-                    // Omitir columna de foto (índice 0)
                     const codigo = cells[1]?.textContent.trim() || 'N/A';
                     const referencia = cells[2]?.textContent.trim() || 'N/A';
                     const descripcion = cells[3]?.textContent.trim() || 'N/A';
@@ -354,16 +458,13 @@
                 }
             });
 
-            // Crear PDF
             const { jsPDF } = window.jspdf;
             const doc = new jsPDF('landscape', 'mm', 'a4');
             
-            // Título
             doc.setFontSize(16);
             doc.setTextColor(124, 58, 237);
             doc.text('Inventario de Almacén', 14, 20);
             
-            // Subtítulo
             doc.setFontSize(10);
             doc.setTextColor(100);
             const fecha = new Date().toLocaleDateString('es-ES', {
@@ -376,7 +477,6 @@
             doc.text(`Fecha: ${fecha}`, 14, 28);
             doc.text(`Total productos: ${data.length}`, 14, 34);
             
-            // Configurar tabla
             doc.autoTable({
                 startY: 40,
                 head: [['CÓDIGO', 'REFERENCIA', 'DESCRIPCIÓN', 'EXISTENCIA', 'COSTO', 'ESTATUS']],
@@ -400,7 +500,6 @@
                     cellPadding: 2
                 },
                 didDrawPage: function(data) {
-                    // Pie de página
                     const pageCount = doc.internal.getNumberOfPages();
                     for (let i = 1; i <= pageCount; i++) {
                         doc.setPage(i);
@@ -416,7 +515,6 @@
                 }
             });
 
-            // Guardar PDF
             const filename = `Inventario_Almacen_${new Date().toISOString().slice(0,10)}.pdf`;
             doc.save(filename);
             

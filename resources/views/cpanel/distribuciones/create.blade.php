@@ -218,10 +218,28 @@
                                 {{-- ========================================== --}}
                                 <div class="card">
                                     <div class="card-header bg-secondary text-white">
-                                        <div class="d-flex align-items-center justify-content-between">
+                                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                                             <div>
                                                 <i class="bi bi-table me-2"></i>Listado de productos
                                                 <span class="badge bg-light text-dark ms-2">{{ count($productos ?? []) }} productos</span>
+                                            </div>
+                                            {{-- 🔍 BUSCADOR --}}
+                                            <div class="input-group input-group-sm" style="max-width: 340px;">
+                                                <span class="input-group-text bg-light">
+                                                    <i class="bi bi-search text-muted"></i>
+                                                </span>
+                                                <input type="text"
+                                                    id="buscarProductoDistribucion"
+                                                    class="form-control"
+                                                    placeholder="Buscar código o descripción..."
+                                                    autocomplete="off"
+                                                    onkeyup="filtrarTablaDistribucion()">
+                                                <button class="btn btn-outline-light"
+                                                        type="button"
+                                                        onclick="limpiarBuscadorDistribucion()"
+                                                        title="Limpiar">
+                                                    <i class="bi bi-x-lg"></i>
+                                                </button>
                                             </div>
                                         </div>
                                     </div>
@@ -278,7 +296,7 @@
                                                             'assets/img/adminlte/img/produc_default.jfif'
                                                         );
                                                     @endphp
-                                                    <tr>
+                                                    <tr data-buscador="{{ str(($producto->Codigo ?? '') . ' ' . ($producto->Descripcion ?? ''))->lower()->ascii() }}">
                                                         <td class="text-center">
                                                             <img src="{{ $imgSrc }}" 
                                                                 loading="lazy" 
@@ -428,6 +446,9 @@
         
         // Recorrer todas las filas de productos
         document.querySelectorAll('#tablaProductosDistribucion tbody tr').forEach(row => {
+            // ✅ Ignorar fila de "sin resultados" del buscador
+            if (row.id === 'filaSinResultadosDistribucion') return;
+
             let tieneCantidad = false;
             let sumaProducto = 0;
             
@@ -834,6 +855,9 @@
         let hayExceso = false;
         
         document.querySelectorAll('#tablaProductosDistribucion tbody tr').forEach(row => {
+            // ✅ Ignorar fila de "sin resultados" del buscador
+            if (row.id === 'filaSinResultadosDistribucion') return;
+
             const productoId = row.querySelector('.cantidad-sucursal')?.dataset.producto;
             const codigo = row.querySelector('.cantidad-sucursal')?.dataset.productoCodigo;
             const existencia = parseFloat(row.querySelector('.cantidad-sucursal')?.getAttribute('max')) || 0;
@@ -990,6 +1014,105 @@
         setTimeout(() => {
             Swal.close();
         }, 2000);
+    });
+
+    // ============================================
+    // BUSCADOR DE PRODUCTOS (tabla distribución)
+    // ============================================
+    function normalizarTextoBusquedaDistribucion(texto) {
+        return (texto || '')
+            .toString()
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function filtrarTablaDistribucion() {
+        const input = document.getElementById('buscarProductoDistribucion');
+        const tabla = document.getElementById('tablaProductosDistribucion');
+
+        if (!tabla || !input) return;
+
+        const filtro = normalizarTextoBusquedaDistribucion(input.value.trim());
+        const filas = tabla.querySelectorAll('tbody tr');
+        let visibles = 0;
+
+        filas.forEach(fila => {
+            if (fila.id === 'filaSinResultadosDistribucion') return;
+
+            let textoBusqueda = fila.dataset.buscador || '';
+
+            // Fallback por si algún tr no tiene data-buscador
+            if (!textoBusqueda) {
+                const celdas = fila.querySelectorAll('td');
+                // Columna 2 = Código, Columna 3 = Descripción
+                const producto = (celdas[1]?.textContent || '') + ' ' + (celdas[2]?.textContent || '');
+                textoBusqueda = normalizarTextoBusquedaDistribucion(producto);
+            } else {
+                textoBusqueda = normalizarTextoBusquedaDistribucion(textoBusqueda);
+            }
+
+            const coincide = !filtro || textoBusqueda.includes(filtro);
+
+            if (coincide) {
+                fila.style.display = '';
+                visibles++;
+            } else {
+                fila.style.display = 'none';
+            }
+        });
+
+        manejarEstadoVacioDistribucion(visibles);
+    }
+
+    function limpiarBuscadorDistribucion() {
+        const input = document.getElementById('buscarProductoDistribucion');
+        if (input) {
+            input.value = '';
+            filtrarTablaDistribucion();
+            input.focus();
+        }
+    }
+
+    function manejarEstadoVacioDistribucion(visibles) {
+        const tabla = document.getElementById('tablaProductosDistribucion');
+        if (!tabla) return;
+
+        let filaVacia = document.getElementById('filaSinResultadosDistribucion');
+
+        if (visibles === 0) {
+            if (!filaVacia) {
+                // Colspan dinámico: 4 columnas fijas (Foto, Código, Descripción, Exist.) + N sucursales
+                const totalColumnas = tabla.querySelectorAll('thead tr th').length;
+                filaVacia = document.createElement('tr');
+                filaVacia.id = 'filaSinResultadosDistribucion';
+                filaVacia.innerHTML = `
+                    <td colspan="${totalColumnas}" class="text-center py-4 text-muted">
+                        <i class="bi bi-search me-2"></i>
+                        No se encontraron productos que coincidan con la búsqueda.
+                    </td>
+                `;
+                tabla.querySelector('tbody').appendChild(filaVacia);
+            }
+        } else if (filaVacia) {
+            filaVacia.remove();
+        }
+    }
+
+    // Atajo "/" para enfocar el buscador
+    document.addEventListener('DOMContentLoaded', function() {
+        const inputBuscar = document.getElementById('buscarProductoDistribucion');
+        if (inputBuscar) {
+            document.addEventListener('keydown', function(e) {
+                if (e.key === '/' && document.activeElement !== inputBuscar) {
+                    e.preventDefault();
+                    inputBuscar.focus();
+                }
+            });
+            inputBuscar.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') e.preventDefault();
+            });
+        }
     });
 </script>
 @endsection

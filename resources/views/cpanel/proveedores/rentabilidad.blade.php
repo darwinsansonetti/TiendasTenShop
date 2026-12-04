@@ -467,7 +467,7 @@
         @if($proveedoresMercancia && count($proveedoresMercancia) > 0)
         <div class="card border-0 shadow-sm">
             <div class="card-header border-0 py-3" style="background:{{ $hdrBg }};">
-                <div class="d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                     <h6 class="mb-0 fw-bold text-white">
                         <i class="bi bi-building me-2"></i>
                         Rentabilidad por Proveedor
@@ -476,7 +476,7 @@
                             {{ count($proveedoresMercancia) }}
                         </span>
                     </h6>
-                    <div class="d-flex gap-2">
+                    <div class="d-flex gap-2 align-items-center flex-wrap">
                         <button type="button"
                                 class="btn btn-sm fw-semibold"
                                 style="background:rgba(255,255,255,0.15);color:#fff;border:1px solid rgba(255,255,255,0.3);font-size:0.78rem;"
@@ -586,8 +586,12 @@
                                         $urlImagen,
                                         'assets/img/adminlte/img/proveedor_default.png'
                                     );
+
+                                    // Pre-cálculo para el data-buscador
+                                    $busqueda = $nombre . ' ' . $proveedorId;
                                 @endphp
-                                <tr style="border-bottom:1px solid #f1f5f9;">
+                                <tr style="border-bottom:1px solid #f1f5f9;"
+                                    data-buscador="{{ strtolower($busqueda) }}">
                                     {{-- Logo con zoom --}}
                                     <td class="ps-4 py-3 text-center">
                                         <img src="{{ $imgSrc }}"
@@ -785,30 +789,44 @@
         const tabla = document.getElementById('tablaRentabilidad');
         const limpiarBtn = document.getElementById('limpiarBuscador');
 
+        function normalizarTexto(texto) {
+            return (texto || '')
+                .toString()
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '');
+        }
+
         if (buscador && tabla) {
             function filtrarTabla() {
-                const textoBusqueda = buscador.value.toLowerCase().trim();
+                const filtro = normalizarTexto(buscador.value.trim());
                 const filas = tabla.querySelectorAll('tbody tr');
                 let filasVisibles = 0;
 
                 filas.forEach(fila => {
-                    const celdaNombre = fila.children[1];
-                    if (celdaNombre) {
-                        const textoNombre = celdaNombre.textContent.toLowerCase();
+                    if (fila.id === 'mensajeNoResultados') return;
 
-                        if (textoBusqueda === '' || textoNombre.includes(textoBusqueda)) {
-                            fila.style.display = '';
-                            filasVisibles++;
-                        } else {
-                            fila.style.display = 'none';
-                        }
+                    let textoBusqueda = fila.dataset.buscador || '';
+
+                    if (!textoBusqueda) {
+                        const celdaNombre = fila.children[1];
+                        textoBusqueda = normalizarTexto(celdaNombre?.textContent || '');
+                    }
+
+                    const coincide = !filtro || textoBusqueda.includes(filtro);
+
+                    if (coincide) {
+                        fila.style.display = '';
+                        filasVisibles++;
+                    } else {
+                        fila.style.display = 'none';
                     }
                 });
 
                 const tbody = tabla.querySelector('tbody');
                 let mensajeNoResultados = document.getElementById('mensajeNoResultados');
 
-                if (filasVisibles === 0 && textoBusqueda !== '') {
+                if (filasVisibles === 0 && filtro !== '') {
                     if (!mensajeNoResultados) {
                         mensajeNoResultados = document.createElement('tr');
                         mensajeNoResultados.id = 'mensajeNoResultados';
@@ -820,6 +838,14 @@
                             </td>
                         `;
                         tbody.appendChild(mensajeNoResultados);
+                    } else {
+                        const td = mensajeNoResultados.querySelector('td');
+                        if (td) {
+                            td.innerHTML = `
+                                <i class="bi bi-search me-2"></i>
+                                No se encontraron proveedores con el nombre "${buscador.value}"
+                            `;
+                        }
                     }
                 } else if (mensajeNoResultados) {
                     mensajeNoResultados.remove();
@@ -835,6 +861,19 @@
                     buscador.focus();
                 });
             }
+
+            // Atajo "/" para enfocar el buscador
+            document.addEventListener('keydown', function(e) {
+                if (e.key === '/' && document.activeElement !== buscador) {
+                    e.preventDefault();
+                    buscador.focus();
+                }
+            });
+
+            // Enter no debe recargar la página
+            buscador.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') e.preventDefault();
+            });
         }
 
         // ==========================

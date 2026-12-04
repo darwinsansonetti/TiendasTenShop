@@ -96,8 +96,28 @@
         <!-- Card de tabla -->
         <div class="card border-0 shadow-sm">
             <div class="card-header bg-white border-bottom">
-                <div class="row g-2">
-                    <div class="col-12 text-end">
+                <div class="row g-2 align-items-center">
+                    <!-- 🔍 BUSCADOR -->
+                    <div class="col-md-6">
+                        <div class="input-group input-group-sm" style="max-width: 340px;">
+                            <span class="input-group-text bg-light">
+                                <i class="bi bi-search text-muted"></i>
+                            </span>
+                            <input type="text"
+                                   id="buscarProductoVentas"
+                                   class="form-control"
+                                   placeholder="Buscar código, referencia o descripción..."
+                                   autocomplete="off"
+                                   onkeyup="filtrarTablaProductos()">
+                            <button class="btn btn-outline-secondary"
+                                    type="button"
+                                    onclick="limpiarBuscadorProductos()"
+                                    title="Limpiar">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="col-md-6 text-end">
                         <div class="btn-group">
                             <button type="button" class="btn btn-outline-secondary btn-sm" onclick="pdfTablaVentasProducto()">
                                 <i class="fas fa-print me-1"></i>PDF
@@ -178,7 +198,8 @@
                                     }
                                 @endphp
                                 
-                                <tr class="align-middle">
+                                <tr class="align-middle"
+                                    data-buscador="{{ strtolower($codigo . ' ' . $referencia . ' ' . $descripcion) }}">
                                     <!-- Columna Imagen -->
                                     <td class="text-center">
                                         <div class="position-relative">
@@ -1267,6 +1288,99 @@
         // Agregar nuevo modal
         document.body.insertAdjacentHTML('beforeend', modalHtml);
     }
+
+    // ==========================
+    // BUSCADOR DE PRODUCTOS (agregado)
+    // ==========================
+    function normalizarTextoBusqueda(texto) {
+        return (texto || '')
+            .toString()
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function filtrarTablaProductos() {
+        const input = document.getElementById('buscarProductoVentas');
+        const tabla = document.getElementById('tablaProductosAgrupados');
+
+        if (!tabla || !input) return;
+
+        const filtro = normalizarTextoBusqueda(input.value.trim());
+        const filas = tabla.querySelectorAll('tbody tr');
+        let visibles = 0;
+
+        filas.forEach(fila => {
+            if (fila.id === 'filaSinResultadosProductos') return;
+
+            let textoBusqueda = fila.dataset.buscador || '';
+
+            if (!textoBusqueda) {
+                const celdas = fila.querySelectorAll('td');
+                const producto = (celdas[1]?.textContent || '') + ' ' + (celdas[2]?.textContent || '');
+                textoBusqueda = normalizarTextoBusqueda(producto);
+            }
+
+            const coincide = !filtro || textoBusqueda.includes(filtro);
+
+            if (coincide) {
+                fila.style.display = '';
+                visibles++;
+            } else {
+                fila.style.display = 'none';
+            }
+        });
+
+        manejarEstadoVacioProductos(visibles);
+    }
+
+    function limpiarBuscadorProductos() {
+        const input = document.getElementById('buscarProductoVentas');
+        if (input) {
+            input.value = '';
+            filtrarTablaProductos();
+            input.focus();
+        }
+    }
+
+    function manejarEstadoVacioProductos(visibles) {
+        const tabla = document.getElementById('tablaProductosAgrupados');
+        if (!tabla) return;
+
+        let filaVacia = document.getElementById('filaSinResultadosProductos');
+
+        if (visibles === 0) {
+            if (!filaVacia) {
+                filaVacia = document.createElement('tr');
+                filaVacia.id = 'filaSinResultadosProductos';
+                filaVacia.innerHTML = `
+                    <td colspan="10" class="text-center py-4 text-muted">
+                        <i class="bi bi-search me-2"></i>
+                        No se encontraron productos que coincidan con la búsqueda.
+                    </td>
+                `;
+                tabla.querySelector('tbody').appendChild(filaVacia);
+            }
+        } else if (filaVacia) {
+            filaVacia.remove();
+        }
+    }
+
+    // Atajo "/" para enfocar el buscador (agregado)
+    document.addEventListener('DOMContentLoaded', function() {
+        const inputBuscar = document.getElementById('buscarProductoVentas');
+        if (inputBuscar) {
+            document.addEventListener('keydown', function(e) {
+                if (e.key === '/' && document.activeElement !== inputBuscar) {
+                    e.preventDefault();
+                    inputBuscar.focus();
+                }
+            });
+            inputBuscar.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') e.preventDefault();
+            });
+        }
+    });
 
 </script>
 

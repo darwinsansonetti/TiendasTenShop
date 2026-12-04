@@ -122,24 +122,45 @@
         
         <!-- Tabla de productos -->
         <div class="card">
-            <div class="card-header d-flex justify-content-between align-items-center">
+            <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <h3 class="card-title mb-0">
                     <i class="fas fa-box me-2"></i>Productos Vendidos
                 </h3>
-                
-                <!-- Botones alineados a la derecha -->
-                <div class="btn-group">
-                    <button type="button"
-                            class="btn btn-outline-secondary btn-sm"
-                            onclick="pdfTablaProductos()">
-                        <i class="fas fa-print me-1"></i>PDF
-                    </button>
 
-                    <button type="button"
-                            class="btn btn-outline-secondary btn-sm"
-                            onclick="exportarExcelProductos()">
-                        <i class="fas fa-file-excel me-1"></i>Excel
-                    </button>
+                <div class="d-flex align-items-center gap-2 ms-auto">
+                    <!-- 🔍 BUSCADOR -->
+                    <div class="input-group input-group-sm" style="width: 280px;">
+                        <span class="input-group-text bg-light">
+                            <i class="bi bi-search text-muted"></i>
+                        </span>
+                        <input type="text"
+                               id="buscarProductoVentaDetalle"
+                               class="form-control"
+                               placeholder="Buscar código o descripción..."
+                               autocomplete="off"
+                               onkeyup="filtrarTablaProductosVenta()">
+                        <button class="btn btn-outline-secondary"
+                                type="button"
+                                onclick="limpiarBuscadorProductosVenta()"
+                                title="Limpiar">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    </div>
+
+                    <!-- Botones alineados a la derecha -->
+                    <div class="btn-group">
+                        <button type="button"
+                                class="btn btn-outline-secondary btn-sm"
+                                onclick="pdfTablaProductos()">
+                            <i class="fas fa-print me-1"></i>PDF
+                        </button>
+
+                        <button type="button"
+                                class="btn btn-outline-secondary btn-sm"
+                                onclick="exportarExcelProductos()">
+                            <i class="fas fa-file-excel me-1"></i>Excel
+                        </button>
+                    </div>
                 </div>
             </div>
             
@@ -167,8 +188,13 @@
                                     $producto->ProductoUrlFoto ?? '',
                                     'assets/img/adminlte/img/produc_default.jfif'
                                 );
+
+                                $busqueda = ($producto->ProductoCodigo ?? '') . ' ' .
+                                            ($producto->ProductoNombre ?? '') . ' ' .
+                                            ($producto->ProductoDescripcion ?? '') . ' ' .
+                                            ($producto->ProductoMarca ?? '');
                             @endphp
-                            <tr>
+                            <tr data-buscador="{{ strtolower($busqueda) }}">
                                 <!-- Foto del producto -->
                                 <td class="text-center">
                                     <img src="{{ $urlImagen }}" 
@@ -322,7 +348,97 @@
                 return td.textContent.trim().replace(/[$,Bs.]/g, '').trim();
             }
         })();
+
+        // Atajo "/" para enfocar el buscador (agregado)
+        const inputBuscar = document.getElementById('buscarProductoVentaDetalle');
+        if (inputBuscar) {
+            document.addEventListener('keydown', function(e) {
+                if (e.key === '/' && document.activeElement !== inputBuscar) {
+                    e.preventDefault();
+                    inputBuscar.focus();
+                }
+            });
+            inputBuscar.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') e.preventDefault();
+            });
+        }
     });
+
+    // ==========================
+    // BUSCADOR DE PRODUCTOS (agregado)
+    // ==========================
+    function normalizarTextoBusqueda(texto) {
+        return (texto || '')
+            .toString()
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function filtrarTablaProductosVenta() {
+        const input = document.getElementById('buscarProductoVentaDetalle');
+        const tabla = document.getElementById('tablaProductosVenta');
+        if (!tabla || !input) return;
+
+        const filtro = normalizarTextoBusqueda(input.value.trim());
+        const filas = tabla.querySelectorAll('tbody tr');
+        let visibles = 0;
+
+        filas.forEach(fila => {
+            if (fila.id === 'filaSinResultadosProductosVenta') return;
+
+            let textoBusqueda = fila.dataset.buscador || '';
+
+            if (!textoBusqueda) {
+                const celdas = fila.querySelectorAll('td');
+                const producto = (celdas[1]?.textContent || '') + ' ' + (celdas[2]?.textContent || '');
+                textoBusqueda = normalizarTextoBusqueda(producto);
+            }
+
+            const coincide = !filtro || textoBusqueda.includes(filtro);
+
+            if (coincide) {
+                fila.style.display = '';
+                visibles++;
+            } else {
+                fila.style.display = 'none';
+            }
+        });
+
+        manejarEstadoVacioProductosVenta(visibles);
+    }
+
+    function limpiarBuscadorProductosVenta() {
+        const input = document.getElementById('buscarProductoVentaDetalle');
+        if (input) {
+            input.value = '';
+            filtrarTablaProductosVenta();
+            input.focus();
+        }
+    }
+
+    function manejarEstadoVacioProductosVenta(visibles) {
+        const tabla = document.getElementById('tablaProductosVenta');
+        if (!tabla) return;
+
+        let filaVacia = document.getElementById('filaSinResultadosProductosVenta');
+
+        if (visibles === 0) {
+            if (!filaVacia) {
+                filaVacia = document.createElement('tr');
+                filaVacia.id = 'filaSinResultadosProductosVenta';
+                filaVacia.innerHTML = `
+                    <td colspan="8" class="text-center py-4 text-muted">
+                        <i class="bi bi-search me-2"></i>
+                        No se encontraron productos que coincidan con la búsqueda.
+                    </td>
+                `;
+                tabla.querySelector('tbody').appendChild(filaVacia);
+            }
+        } else if (filaVacia) {
+            filaVacia.remove();
+        }
+    }
 
     // EXPORTAR A EXCEL
     function exportarExcelProductos() {
@@ -344,6 +460,9 @@
 
         // Filas
         tabla.querySelectorAll('tbody tr').forEach(fila => {
+            if (fila.style.display === 'none') return;
+            if (fila.id === 'filaSinResultadosProductosVenta') return;
+
             const rowData = [];
             fila.querySelectorAll('td').forEach(td => {
                 let texto = td.textContent.trim().replace(/\n/g, ' ').replace(/\s+/g, ' ');
@@ -405,6 +524,9 @@
         // Datos
         const datos = [];
         tabla.querySelectorAll('tbody tr').forEach(fila => {
+            if (fila.style.display === 'none') return;
+            if (fila.id === 'filaSinResultadosProductosVenta') return;
+
             const filaData = [];
             fila.querySelectorAll('td').forEach((td, index) => {
                 if (index === 0) {

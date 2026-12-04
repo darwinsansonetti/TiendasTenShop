@@ -165,14 +165,33 @@
         <div class="card border-0 shadow-sm">
             <div class="card-header border-0 py-3"
                  style="background:linear-gradient(135deg,#10b981 0%,#059669 100%);">
-                <div class="d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                     <h6 class="mb-0 fw-bold text-white">
                         <i class="bi bi-box-seam me-2"></i>Productos Recibidos
                     </h6>
-                    <span class="badge rounded-pill"
-                          style="background:rgba(255,255,255,0.25);color:#fff;font-size:0.78rem;">
-                        {{ isset($detalles) ? $detalles->count() : 0 }} items
-                    </span>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        {{-- 🔍 BUSCADOR --}}
+                        <div class="input-group input-group-sm" style="width:280px;">
+                            <span class="input-group-text bg-white border-0">
+                                <i class="bi bi-search text-muted"></i>
+                            </span>
+                            <input type="text"
+                                   id="buscarProductoRecepcion"
+                                   class="form-control border-0"
+                                   placeholder="Buscar código, referencia o producto..."
+                                   autocomplete="off">
+                            <button class="btn btn-white border-0"
+                                    type="button"
+                                    id="limpiarBuscadorProducto"
+                                    title="Limpiar">
+                                <i class="bi bi-x-lg text-muted"></i>
+                            </button>
+                        </div>
+                        <span class="badge rounded-pill"
+                              style="background:rgba(255,255,255,0.25);color:#fff;font-size:0.78rem;">
+                            {{ isset($detalles) ? $detalles->count() : 0 }} items
+                        </span>
+                    </div>
                 </div>
             </div>
             <div class="card-body p-0">
@@ -219,8 +238,14 @@
                                     $detalle->UrlFoto ?? '',
                                     'assets/img/adminlte/img/produc_default.jfif'
                                 );
+
+                                // Pre-cálculo para el data-buscador
+                                $busqueda = ($detalle->Codigo ?? '') . ' ' .
+                                            ($detalle->Referencia ?? '') . ' ' .
+                                            ($detalle->producto_nombre ?? '');
                             @endphp
-                            <tr style="border-bottom:1px solid #f1f5f9;">
+                            <tr style="border-bottom:1px solid #f1f5f9;"
+                                data-buscador="{{ strtolower($busqueda) }}">
                                 <td class="ps-4 text-center">
                                     <img src="{{ $imgSrc }}" 
                                         loading="lazy" 
@@ -344,35 +369,95 @@
         let rowsPerPage = 10;
         let sortCol     = -1;
         let sortDir     = 'asc';
+        let filtroTexto = '';
 
         function getDataRows() {
             return Array.from(tbody.querySelectorAll('tr')).filter(r => r.children.length > 1);
+        }
+
+        function normalizarTexto(texto) {
+            return (texto || '')
+                .toString()
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '');
+        }
+
+        // ==========================
+        // BUSCADOR
+        // ==========================
+        const buscador = document.getElementById('buscarProductoRecepcion');
+        const limpiarBtn = document.getElementById('limpiarBuscadorProducto');
+
+        if (buscador) {
+            filtroTexto = normalizarTexto(buscador.value.trim());
+
+            buscador.addEventListener('input', function () {
+                filtroTexto = normalizarTexto(this.value.trim());
+                currentPage = 1;
+                renderPage();
+            });
+
+            // Atajo "/" para enfocar el buscador
+            document.addEventListener('keydown', function (e) {
+                if (e.key === '/' && document.activeElement !== buscador) {
+                    e.preventDefault();
+                    buscador.focus();
+                }
+            });
+
+            // Enter no debe recargar
+            buscador.addEventListener('keypress', function (e) {
+                if (e.key === 'Enter') e.preventDefault();
+            });
+        }
+
+        if (limpiarBtn) {
+            limpiarBtn.addEventListener('click', function () {
+                buscador.value = '';
+                filtroTexto = '';
+                currentPage = 1;
+                renderPage();
+                buscador.focus();
+            });
         }
 
         // ==========================
         // PAGINACIÓN
         // ==========================
         function renderPage() {
-            const rows       = getDataRows();
-            const total      = rows.length;
-            const limit      = rowsPerPage >= 9999 ? total : rowsPerPage;
-            const totalPages = Math.max(1, Math.ceil(total / limit));
+            const allRows = getDataRows();
+            const total   = allRows.length;
+
+            // Filtrar primero
+            const rowsFiltradas = allRows.filter(row => {
+                if (!filtroTexto) return true;
+                const textoBusqueda = row.dataset.buscador || normalizarTexto(row.textContent);
+                return textoBusqueda.includes(filtroTexto);
+            });
+
+            // Ocultar todas inicialmente
+            allRows.forEach(r => r.style.display = 'none');
+
+            const limit      = rowsPerPage >= 9999 ? rowsFiltradas.length : rowsPerPage;
+            const totalPages = Math.max(1, Math.ceil(rowsFiltradas.length / limit));
 
             if (currentPage > totalPages) currentPage = totalPages;
 
             const start = (currentPage - 1) * limit;
             const end   = start + limit;
 
-            rows.forEach((row, i) => {
-                row.style.display = (i >= start && i < end) ? '' : 'none';
-            });
+            rowsFiltradas.slice(start, end).forEach(r => r.style.display = '');
 
-            const from = total === 0 ? 0 : start + 1;
-            const to   = Math.min(end, total);
+            // Info de paginación
+            const from = rowsFiltradas.length === 0 ? 0 : start + 1;
+            const to   = Math.min(end, rowsFiltradas.length);
             document.getElementById('paginationInfo').textContent =
-                `de ${from}–${to} de ${total} registros`;
+                `de ${from}–${to} de ${rowsFiltradas.length} registros` +
+                (filtroTexto ? ' (filtrados)' : '');
 
             renderPaginationControls(totalPages);
+            manejarEstadoVacio(rowsFiltradas.length);
         }
 
         function renderPaginationControls(totalPages) {
@@ -402,6 +487,27 @@
             }
 
             mkLi('&raquo;', currentPage + 1, currentPage === totalPages, false);
+        }
+
+        // Estado vacío por filtro
+        function manejarEstadoVacio(cantidadFiltrada) {
+            let filaVacia = document.getElementById('filaSinResultadosRecepcion');
+
+            if (cantidadFiltrada === 0 && filtroTexto) {
+                if (!filaVacia) {
+                    filaVacia = document.createElement('tr');
+                    filaVacia.id = 'filaSinResultadosRecepcion';
+                    filaVacia.innerHTML = `
+                        <td colspan="12" class="text-center py-4 text-muted">
+                            <i class="bi bi-search me-2"></i>
+                            No se encontraron productos que coincidan con la búsqueda.
+                        </td>
+                    `;
+                    tbody.appendChild(filaVacia);
+                }
+            } else if (filaVacia) {
+                filaVacia.remove();
+            }
         }
 
         document.getElementById('rowsPerPage').addEventListener('change', function () {

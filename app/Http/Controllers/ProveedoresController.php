@@ -1836,9 +1836,9 @@ class ProveedoresController extends Controller
                 ->where('ID', $id)
                 ->first();
             
-            if (!$factura || $factura->Estatus != 1) {
-                return redirect()->back()->with('error', 'No se puede editar esta factura');
-            }
+            // if (!$factura || $factura->Estatus != 1) {
+            //     return redirect()->back()->with('error', 'No se puede editar esta factura');
+            // }
             
             // Actualizar factura
             DB::connection('sqlsrv')

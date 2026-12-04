@@ -274,17 +274,38 @@
 
                     {{-- TAB: PRODUCTOS --}}
                     <div class="tab-pane fade show active" id="productos">
-                        <div class="d-flex justify-content-end p-3 gap-2" style="border-bottom:1px solid #f1f5f9;">
-                            <button type="button" class="btn btn-sm rounded-2"
-                                    style="background:rgba(239,68,68,0.1);color:#dc2626;border:1px solid rgba(239,68,68,0.25);font-size:0.8rem;"
-                                    onclick="exportarPDFProductos()">
-                                <i class="bi bi-file-pdf me-1"></i>PDF
-                            </button>
-                            <button type="button" class="btn btn-sm rounded-2"
-                                    style="background:rgba(16,185,129,0.1);color:#059669;border:1px solid rgba(16,185,129,0.25);font-size:0.8rem;"
-                                    onclick="exportarExcelProductos()">
-                                <i class="bi bi-file-excel me-1"></i>Excel
-                            </button>
+                        <div class="d-flex justify-content-between align-items-center p-3 gap-2 flex-wrap" style="border-bottom:1px solid #f1f5f9;">
+                            {{-- 🔍 BUSCADOR (agregado) --}}
+                            <div class="input-group input-group-sm" style="max-width:320px;">
+                                <span class="input-group-text bg-light">
+                                    <i class="bi bi-search text-muted"></i>
+                                </span>
+                                <input type="text"
+                                       id="buscarProductoFactura"
+                                       class="form-control"
+                                       placeholder="Buscar código, referencia o producto..."
+                                       autocomplete="off"
+                                       onkeyup="filtrarTablaProductosFactura()">
+                                <button class="btn btn-outline-secondary"
+                                        type="button"
+                                        onclick="limpiarBuscadorProductosFactura()"
+                                        title="Limpiar">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
+
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-sm rounded-2"
+                                        style="background:rgba(239,68,68,0.1);color:#dc2626;border:1px solid rgba(239,68,68,0.25);font-size:0.8rem;"
+                                        onclick="exportarPDFProductos()">
+                                    <i class="bi bi-file-pdf me-1"></i>PDF
+                                </button>
+                                <button type="button" class="btn btn-sm rounded-2"
+                                        style="background:rgba(16,185,129,0.1);color:#059669;border:1px solid rgba(16,185,129,0.25);font-size:0.8rem;"
+                                        onclick="exportarExcelProductos()">
+                                    <i class="bi bi-file-excel me-1"></i>Excel
+                                </button>
+                            </div>
                         </div>
 
                         <div class="table-responsive" style="max-height:500px;overflow-y:auto;">
@@ -313,8 +334,14 @@
                                         $totalUnidades = $detalle->CantidadEmitida ?? 0;
                                         $costoUnitario = $detalle->CostoDivisa ?? 0;
                                         $totalUSD = $costoUnitario * $totalUnidades * $detalle->UxE;
+
+                                        // Pre-cálculo para el data-buscador
+                                        $busqueda = ($detalle->Codigo ?? '') . ' ' .
+                                                    ($detalle->Referencia ?? '') . ' ' .
+                                                    ($detalle->producto_nombre ?? '');
                                     @endphp
-                                    <tr style="border-bottom:1px solid #f1f5f9;">
+                                    <tr style="border-bottom:1px solid #f1f5f9;"
+                                        data-buscador="{{ strtolower($busqueda) }}">
                                         <td class="ps-4 py-3 text-center">
                                             <img src="{{ $imgSrc }}"
                                                  loading="lazy" 
@@ -775,6 +802,102 @@
             }
         });
     }
+
+    // ============================================
+    // BUSCADOR DE PRODUCTOS DE LA FACTURA (agregado)
+    // ============================================
+    function normalizarTextoBusqueda(texto) {
+        return (texto || '')
+            .toString()
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function filtrarTablaProductosFactura() {
+        const input = document.getElementById('buscarProductoFactura');
+        const tabla = document.getElementById('tablaProductos');
+        if (!tabla || !input) return;
+
+        const filtro = normalizarTextoBusqueda(input.value.trim());
+        const filas = tabla.querySelectorAll('tbody tr');
+        let visibles = 0;
+
+        filas.forEach(fila => {
+            if (fila.id === 'filaSinResultadosProductosFactura') return;
+            // Fila del estado vacío (sin datos de la factura)
+            if (fila.querySelector('td[colspan]')) return;
+
+            let textoBusqueda = fila.dataset.buscador || '';
+
+            if (!textoBusqueda) {
+                const celdas = fila.querySelectorAll('td');
+                const producto = (celdas[1]?.textContent || '') + ' ' +
+                                 (celdas[2]?.textContent || '') + ' ' +
+                                 (celdas[3]?.textContent || '');
+                textoBusqueda = normalizarTextoBusqueda(producto);
+            }
+
+            const coincide = !filtro || textoBusqueda.includes(filtro);
+
+            if (coincide) {
+                fila.style.display = '';
+                visibles++;
+            } else {
+                fila.style.display = 'none';
+            }
+        });
+
+        manejarEstadoVacioProductosFactura(visibles);
+    }
+
+    function limpiarBuscadorProductosFactura() {
+        const input = document.getElementById('buscarProductoFactura');
+        if (input) {
+            input.value = '';
+            filtrarTablaProductosFactura();
+            input.focus();
+        }
+    }
+
+    function manejarEstadoVacioProductosFactura(visibles) {
+        const tabla = document.getElementById('tablaProductos');
+        if (!tabla) return;
+
+        let filaVacia = document.getElementById('filaSinResultadosProductosFactura');
+
+        if (visibles === 0) {
+            if (!filaVacia) {
+                filaVacia = document.createElement('tr');
+                filaVacia.id = 'filaSinResultadosProductosFactura';
+                filaVacia.innerHTML = `
+                    <td colspan="7" class="text-center py-4 text-muted">
+                        <i class="bi bi-search me-2"></i>
+                        No se encontraron productos que coincidan con la búsqueda.
+                    </td>
+                `;
+                tabla.querySelector('tbody').appendChild(filaVacia);
+            }
+        } else if (filaVacia) {
+            filaVacia.remove();
+        }
+    }
+
+    // Atajo "/" para enfocar el buscador
+    document.addEventListener('DOMContentLoaded', function() {
+        const inputBuscar = document.getElementById('buscarProductoFactura');
+        if (inputBuscar) {
+            document.addEventListener('keydown', function(e) {
+                if (e.key === '/' && document.activeElement !== inputBuscar) {
+                    e.preventDefault();
+                    inputBuscar.focus();
+                }
+            });
+            inputBuscar.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') e.preventDefault();
+            });
+        }
+    });
 </script>
 @endsection
 
