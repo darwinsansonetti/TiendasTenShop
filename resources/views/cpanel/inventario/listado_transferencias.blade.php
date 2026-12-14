@@ -35,18 +35,44 @@
         <div class="card border-0 shadow-sm">
             <div class="card-header border-0 py-3"
                  style="background:linear-gradient(135deg,#10b981 0%,#059669 100%);">
-                <div class="d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                     <h6 class="mb-0 fw-bold text-white">
                         <i class="bi bi-list-ul me-2"></i>TRANSFERENCIAS
                         <small class="ms-2" style="color:rgba(255,255,255,0.8);font-size:0.72rem;font-weight:400;">
                             Muestra el listado de transferencias entre sucursales
                         </small>
                     </h6>
-                    <a href="{{ route('cpanel.distribucion.transferencia-crear') }}" 
-                       class="btn btn-light btn-sm fw-semibold"
-                       style="font-size:0.78rem;background:rgba(255,255,255,0.2);color:#fff;border:1px solid rgba(255,255,255,0.3);">
-                        <i class="bi bi-plus-circle me-1"></i>Nueva
-                    </a>
+                    
+                    {{-- ✅ Contenedor alineado en altura (stretch) --}}
+                    <div class="d-flex align-items-stretch gap-2">
+                        
+                        {{-- Buscador --}}
+                        <div class="input-group" style="min-width:260px; height: 38px;">
+                            <span class="input-group-text border-0 bg-white">
+                                <i class="bi bi-search text-secondary" style="font-size:0.85rem;"></i>
+                            </span>
+                            <input type="text"
+                                   id="buscarTransferencia"
+                                   class="form-control border-0"
+                                   placeholder="Buscar por N° transacción..."
+                                   autocomplete="off"
+                                   style="font-size:0.85rem; box-shadow: none;">
+                            <button class="btn btn-light border-0" type="button"
+                                    id="btnLimpiarBusquedaTransferencia" title="Limpiar búsqueda">
+                                <i class="bi bi-x-lg" style="font-size:0.8rem;"></i>
+                            </button>
+                        </div>
+
+                        {{-- Botón Nueva (misma altura, más ancho y sin saltos de línea) --}}
+                        <a href="{{ route('cpanel.distribucion.transferencia-crear') }}" 
+                           class="btn d-flex align-items-center justify-content-center gap-1 fw-semibold"
+                           style="background:rgba(255,255,255,0.2);color:#fff;border:1px solid rgba(255,255,255,0.3); 
+                                  font-size:0.85rem; height: 38px; padding: 0 1rem; white-space: nowrap;">
+                            <i class="bi bi-plus-circle" style="font-size:0.9rem;"></i>
+                            <span>Nueva</span>
+                        </a>
+                        
+                    </div>
                 </div>
             </div>
             <div class="card-body p-0">
@@ -66,7 +92,8 @@
                         </thead>
                         <tbody>
                             @forelse($transferencias as $transferencia)
-                            <tr style="border-bottom:1px solid #f1f5f9;">
+                            <tr style="border-bottom:1px solid #f1f5f9;"
+                                data-numero="{{ $transferencia->Numero }}">
                                 <td class="ps-4 text-muted" style="font-size:0.85rem;">
                                     {{ $transferencia->FechaFormateada ?? 'N/A' }}
                                 </td>
@@ -133,9 +160,10 @@
             <div class="card-footer border-0 py-3 px-4"
                  style="background:#f8fafc;border-top:1px solid #e2e8f0 !important;">
                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
-                    <small class="text-muted">
+                    <small class="text-muted" id="footerContadorTransferencias">
                         Mostrando {{ $transferencias->count() }} transferencias en edición
                     </small>
+                    <small class="text-muted fw-semibold" id="contadorBusquedaTransferencias"></small>
                 </div>
             </div>
             @endif
@@ -265,6 +293,94 @@
             }
         });
     }
+
+    // ============================================
+    // ✅ NUEVO: BUSCADOR POR N° TRANSACCIÓN
+    // ============================================
+    (function() {
+        document.addEventListener('DOMContentLoaded', function() {
+            const inputBuscar = document.getElementById('buscarTransferencia');
+            const btnLimpiar  = document.getElementById('btnLimpiarBusquedaTransferencia');
+            const contador    = document.getElementById('contadorBusquedaTransferencias');
+            const footerCont  = document.getElementById('footerContadorTransferencias');
+            const tabla       = document.getElementById('tablaTransferencias');
+
+            if (!inputBuscar || !tabla) return;
+
+            const tbody = tabla.querySelector('tbody');
+
+            function filtrarTransferencias() {
+                const termino = inputBuscar.value.toLowerCase().trim();
+                const filas   = tbody.querySelectorAll('tr');
+                let visibles  = 0;
+                let total     = 0;
+
+                filas.forEach(fila => {
+                    // Ignorar la fila de "vacío" (tiene td con colspan)
+                    if (fila.querySelector('td[colspan]')) return;
+
+                    total++;
+
+                    const numero = (fila.dataset.numero || '').toString().toLowerCase();
+                    const coincide = termino === '' || numero.includes(termino);
+
+                    fila.style.display = coincide ? '' : 'none';
+                    if (coincide) visibles++;
+                });
+
+                // Contador (solo visible cuando hay filtro activo)
+                if (contador) {
+                    if (termino === '') {
+                        contador.textContent = '';
+                    } else {
+                        contador.textContent = `Mostrando ${visibles} de ${total} transferencias`;
+                    }
+                }
+
+                // Si no hay coincidencias, mostrar mensaje dentro del tbody
+                let filaVacia = tbody.querySelector('tr.fila-sin-resultados');
+                if (visibles === 0 && total > 0) {
+                    if (!filaVacia) {
+                        filaVacia = document.createElement('tr');
+                        filaVacia.className = 'fila-sin-resultados';
+                        filaVacia.innerHTML = `
+                            <td colspan="8" class="text-center py-5 text-muted">
+                                <i class="bi bi-search fs-1 d-block mb-2"></i>
+                                No se encontraron transferencias con ese número
+                            </td>
+                        `;
+                        tbody.appendChild(filaVacia);
+                    }
+                    filaVacia.style.display = '';
+                } else if (filaVacia) {
+                    filaVacia.style.display = 'none';
+                }
+
+                // El footer original se mantiene; solo muestra un texto extra si hay filtro
+                if (footerCont && termino !== '') {
+                    // No modifica el texto original; solo asegura visibilidad
+                    footerCont.style.display = '';
+                }
+            }
+
+            inputBuscar.addEventListener('input', filtrarTransferencias);
+
+            inputBuscar.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape') {
+                    inputBuscar.value = '';
+                    filtrarTransferencias();
+                }
+            });
+
+            if (btnLimpiar) {
+                btnLimpiar.addEventListener('click', function() {
+                    inputBuscar.value = '';
+                    filtrarTransferencias();
+                    inputBuscar.focus();
+                });
+            }
+        });
+    })();
 </script>
 @endsection
 

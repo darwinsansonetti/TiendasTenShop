@@ -95,14 +95,32 @@
         <div class="card border-0 shadow-sm">
             <div class="card-header border-0 py-3"
                  style="background:linear-gradient(135deg,#10b981 0%,#059669 100%);">
-                <div class="d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                     <h6 class="mb-0 fw-bold text-white">
                         <i class="bi bi-list-check me-2"></i>Listado de Recepciones Finalizadas
                     </h6>
-                    <span class="badge rounded-pill"
-                          style="background:rgba(255,255,255,0.25);color:#fff;font-size:0.78rem;">
-                        {{ count($recepciones) }} registros
-                    </span>
+                    <div class="d-flex align-items-center gap-2">
+                        {{-- ✅ NUEVO: Buscador por número de recepción --}}
+                        <div class="input-group input-group-sm" style="min-width:240px;">
+                            <span class="input-group-text border-0" style="background:rgba(255,255,255,0.9);">
+                                <i class="bi bi-search text-secondary" style="font-size:0.8rem;"></i>
+                            </span>
+                            <input type="text"
+                                   id="buscarRecepcion"
+                                   class="form-control border-0"
+                                   placeholder="Buscar por N° recepción..."
+                                   autocomplete="off"
+                                   style="font-size:0.85rem;">
+                            <button class="btn btn-light border-0" type="button"
+                                    id="btnLimpiarBusquedaRecepcion" title="Limpiar búsqueda">
+                                <i class="bi bi-x-lg" style="font-size:0.75rem;"></i>
+                            </button>
+                        </div>
+                        <span class="badge rounded-pill"
+                              style="background:rgba(255,255,255,0.25);color:#fff;font-size:0.78rem;">
+                            {{ count($recepciones) }} registros
+                        </span>
+                    </div>
                 </div>
             </div>
             <div class="card-body p-0">
@@ -163,7 +181,8 @@
 
                                 $proveedorOrigen = $recepcion->proveedor_nombre ?? $recepcion->sucursal_origen ?? 'N/A';
                             @endphp
-                            <tr style="border-bottom:1px solid #f1f5f9;">
+                            <tr style="border-bottom:1px solid #f1f5f9;"
+                                data-numero="{{ $recepcion->Numero }}">
                                 <td class="ps-4 text-muted" style="font-size:0.88rem;"
                                     data-order="{{ $recepcion->FechaCreacion }}">
                                     {{ \Carbon\Carbon::parse($recepcion->FechaCreacion)->format('d/m/Y') }}
@@ -287,18 +306,31 @@ document.addEventListener('DOMContentLoaded', function () {
     let rowsPerPage = 10;
     let sortCol     = -1;
     let sortDir     = 'asc';
+    let busqueda    = '';   // ✅ NUEVO: término de búsqueda por número de recepción
 
     function getDataRows() {
         return Array.from(tbody.querySelectorAll('tr')).filter(r => r.children.length > 1);
     }
 
+    // ✅ NUEVO: filtra solo por número de recepción (columna 2: cells[1])
+    function getFilteredRows() {
+        const rows = getDataRows();
+        if (!busqueda) return rows;
+        const termino = busqueda.toLowerCase().trim();
+        return rows.filter(r => {
+            const numero = (r.dataset.numero || '').toString().toLowerCase();
+            return numero.includes(termino);
+        });
+    }
+
     // ==========================
-    // PAGINACIÓN
+    // PAGINACIÓN (usa filteredRows)
     // ==========================
     function renderPage() {
-        const rows       = getDataRows();
-        const total      = rows.length;
-        const limit      = rowsPerPage >= 9999 ? total : rowsPerPage;
+        const allRows   = getDataRows();
+        const rows      = getFilteredRows();   // ✅ solo las que coinciden
+        const total     = rows.length;
+        const limit     = rowsPerPage >= 9999 ? total : rowsPerPage;
         const totalPages = Math.max(1, Math.ceil(total / limit));
 
         if (currentPage > totalPages) currentPage = totalPages;
@@ -306,6 +338,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const start = (currentPage - 1) * limit;
         const end   = start + limit;
 
+        // Ocultar todas primero y mostrar solo las del rango filtrado
+        allRows.forEach(row => row.style.display = 'none');
         rows.forEach((row, i) => {
             row.style.display = (i >= start && i < end) ? '' : 'none';
         });
@@ -354,7 +388,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     // ==========================
-    // ORDENAMIENTO
+    // ORDENAMIENTO (sin cambios)
     // ==========================
     function getCellValue(row, idx) {
         const cell = row.children[idx];
@@ -369,7 +403,7 @@ document.addEventListener('DOMContentLoaded', function () {
             sortDir = 'asc';
         }
 
-        const rows = getDataRows();
+        const rows = getDataRows();   // se ordenan TODAS, no solo las filtradas
         rows.sort((a, b) => {
             const valA = getCellValue(a, colIdx);
             const valB = getCellValue(b, colIdx);
@@ -403,6 +437,39 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     ths.forEach((th, i) => th.addEventListener('click', () => sortTable(i)));
+
+    // ==========================
+    // ✅ NUEVO: BUSCADOR POR N° RECEPCIÓN
+    // ==========================
+    const inputBuscar  = document.getElementById('buscarRecepcion');
+    const btnLimpiar   = document.getElementById('btnLimpiarBusquedaRecepcion');
+
+    if (inputBuscar) {
+        inputBuscar.addEventListener('input', function () {
+            busqueda = this.value;
+            currentPage = 1;
+            renderPage();
+        });
+
+        inputBuscar.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                this.value = '';
+                busqueda = '';
+                currentPage = 1;
+                renderPage();
+            }
+        });
+    }
+
+    if (btnLimpiar) {
+        btnLimpiar.addEventListener('click', function () {
+            if (inputBuscar) inputBuscar.value = '';
+            busqueda = '';
+            currentPage = 1;
+            renderPage();
+            inputBuscar?.focus();
+        });
+    }
 
     // Render inicial
     renderPage();
