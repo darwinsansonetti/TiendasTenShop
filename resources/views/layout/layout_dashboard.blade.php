@@ -1056,6 +1056,38 @@
                 </ul>
               </li>
 
+              {{-- ── SUCURSALES ────────────────────────────── --}}
+              <li class="nav-header">SUCURSALES</li>
+
+              <li class="nav-item {{ session('menu_active') == 'Sucursales' ? 'menu-open' : '' }}">
+                <a href="#" class="nav-link">
+                  <i class="nav-icon bi bi-buildings"></i>
+                  <p>Sucursales <i class="nav-arrow bi bi-chevron-right"></i></p>
+                </a>
+                <ul class="nav nav-treeview">
+                  <li class="nav-item">
+                    <a href="{{ route('cpanel.listado.sucursales') }}"
+                       class="nav-link {{ session('submenu_active') == 'Listado de sucursales' ? 'active' : '' }}">
+                      <i class="nav-icon bi bi-list-ul"></i><p>Listado de sucursales</p>
+                    </a>
+                  </li>
+
+                  <li class="nav-item">
+                      <a href="{{ route('cpanel.metas.sucursales.index') }}"
+                        class="nav-link {{ session('submenu_active') == 'Metas de Ventas' ? 'active' : '' }}">
+                          <i class="nav-icon bi bi-bullseye"></i><p>Metas de Ventas</p>
+                      </a>
+                  </li>
+
+                  <li class="nav-item">
+                      <a href="{{ route('cpanel.metas.cumplimiento') }}"
+                        class="nav-link {{ session('submenu_active') == 'Cumplimiento de Metas' ? 'active' : '' }}">
+                          <i class="nav-icon bi bi-graph-up-arrow"></i><p>Cumplimiento de Metas</p>
+                      </a>
+                  </li>
+                </ul>
+              </li>
+
               <!-- ========================================== -->
               <!-- SECCIÓN: ENTIDADES BANCARIAS -->
               <!-- ========================================== -->

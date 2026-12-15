@@ -328,6 +328,9 @@
 
 <script>
 
+// ✅ Limpiar bandera del modal de meta al llegar al landing (logout / sesión expirada)
+sessionStorage.removeItem('metaModalShown');
+
 $(document).ready(function() {
     // 1. Carrusel de inicio (Banner principal)
     $('#carousel-home .owl-carousel').owlCarousel({

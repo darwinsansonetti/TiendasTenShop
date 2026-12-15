@@ -23,6 +23,7 @@ use App\Http\Controllers\BovedaController;
 use App\Http\Controllers\PublicidadController;
 use App\Http\Controllers\BannerController;
 use App\Http\Controllers\GaleriaController;
+use App\Http\Controllers\MetaSucursalController;
 
 /*
 |--------------------------------------------------------------------------
@@ -1083,6 +1084,43 @@ Route::middleware('auth')->group(function() {
     // ✅ La ruta con parámetro va DESPUÉS
     Route::delete('/cpanel/empleados/temporales/{id}', [EmpleadosController::class, 'eliminarTemporal'])
         ->name('cpanel.empleados.temporales.eliminar');
+
+    
+    // Llamado a la vista para mostrar las sucursales
+    Route::get('/cpanel/lista/sucursales', [SucursalController::class, 'mostrarListaSucursales'])
+        ->name('cpanel.listado.sucursales');
+
+    // ✅ Crear sucursal (ANTES de las rutas con {id})
+    Route::get('/cpanel/sucursales/crear', [SucursalController::class, 'crearSucursal'])
+        ->name('cpanel.sucursales.crear');
+
+    Route::post('/cpanel/sucursales', [SucursalController::class, 'guardarSucursal'])
+        ->name('cpanel.sucursales.guardar');
+
+    // Editar / actualizar / eliminar
+    Route::get('/cpanel/sucursales/{id}/editar', [SucursalController::class, 'editarSucursal'])
+        ->name('cpanel.sucursales.editar');
+
+    Route::put('/cpanel/sucursales/{id}', [SucursalController::class, 'actualizarSucursal'])
+        ->name('cpanel.sucursales.actualizar');
+
+    Route::delete('/cpanel/sucursales/{id}', [SucursalController::class, 'eliminarSucursal'])
+        ->name('cpanel.sucursales.eliminar');
+
+    
+    // Metas de ventas por sucursal
+    Route::get('/cpanel/metas/sucursales', [MetaSucursalController::class, 'index'])
+        ->name('cpanel.metas.sucursales.index');
+
+    Route::post('/cpanel/metas/sucursales/guardar', [MetaSucursalController::class, 'guardar'])
+        ->name('cpanel.metas.sucursales.guardar');
+
+    Route::delete('/cpanel/metas/sucursales/{id}', [MetaSucursalController::class, 'eliminar'])
+        ->name('cpanel.metas.sucursales.eliminar');
+
+    // Reporte de cumplimiento de metas
+    Route::get('/cpanel/metas/cumplimiento', [MetaSucursalController::class, 'cumplimiento'])
+        ->name('cpanel.metas.cumplimiento');
 });
 
 

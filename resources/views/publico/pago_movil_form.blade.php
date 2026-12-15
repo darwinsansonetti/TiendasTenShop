@@ -1,176 +1,321 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Verificación de Pago Móvil</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+
+    <!-- Favicons-->
+    <link rel="shortcut icon" href="{{ asset('assets/img/favicon.ico') }}" type="image/x-icon">
+    
     <style>
+        :root {
+            --ts-bg: #f1f5f9;
+            --ts-surface: #ffffff;
+            --ts-border: #e2e8f0;
+            --ts-text: #0f172a;
+            --ts-muted: #64748b;
+            --ts-primary: #4f46e5;
+            --ts-primary-2: #7c3aed;
+            --ts-success: #059669;
+            --ts-danger: #dc2626;
+            --ts-warning: #d97706;
+            --ts-radius: 18px;
+        }
+
+        * { box-sizing: border-box; }
+
         body {
-            background: linear-gradient(135deg, #1e3a8a 0%, #7c3aed 100%);
+            background:
+                radial-gradient(1200px 600px at 10% -10%, rgba(99,102,241,.14), transparent 60%),
+                radial-gradient(1000px 500px at 110% 10%, rgba(124,58,237,.12), transparent 55%),
+                var(--ts-bg);
             min-height: 100vh;
-            padding: 30px 20px;
-            font-family: system-ui, -apple-system, sans-serif;
+            padding: 26px 18px 50px;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            color: var(--ts-text);
         }
-        .wrapper {
-            max-width: 1400px;
-            margin: 0 auto;
+
+        .wrapper { max-width: 1440px; margin: 0 auto; }
+
+        /* ================= HEADER ================= */
+        .topbar {
+            background: linear-gradient(135deg, #1e1b4b 0%, #312e81 45%, #4c1d95 100%);
+            border-radius: var(--ts-radius);
+            padding: 18px 24px;
+            margin-bottom: 22px;
+            box-shadow: 0 18px 40px -18px rgba(49, 46, 129, .65);
+            position: relative;
+            overflow: hidden;
         }
-        /* Header de la página */
-        .page-header {
-            background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
-            border-radius: 16px;
-            padding: 20px 28px;
-            margin-bottom: 24px;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+        .topbar::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(600px 180px at 85% -20%, rgba(255,255,255,.18), transparent 70%);
+            pointer-events: none;
         }
-        .page-header h3 {
+        .topbar h3 {
             color: #fff;
             margin: 0;
             font-weight: 700;
-            font-size: 1.2rem;
+            font-size: 1.12rem;
             display: flex;
             align-items: center;
             gap: 12px;
+            letter-spacing: .2px;
         }
-        .page-header small {
-            color: rgba(255,255,255,0.8);
+        .topbar h3 .bi { font-size: 1.3rem; opacity: .95; }
+        .topbar small {
+            color: rgba(255,255,255,.72);
             display: block;
             margin-top: 4px;
-            font-size: 0.8rem;
+            font-size: .78rem;
         }
-        .user-info {
-            color: #fff;
-            text-align: right;
-            line-height: 1.2;
+
+        .user-chip {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: rgba(255,255,255,.1);
+            border: 1px solid rgba(255,255,255,.18);
+            padding: 8px 14px;
+            border-radius: 14px;
+            backdrop-filter: blur(6px);
         }
-        .user-info .label {
-            font-size: 0.72rem;
-            opacity: 0.8;
+        .user-chip .avatar {
+            width: 38px; height: 38px;
+            border-radius: 50%;
+            background: linear-gradient(135deg,#8b5cf6,#6366f1);
+            display: flex; align-items: center; justify-content: center;
+            color: #fff; font-weight: 700; font-size: .9rem;
+            box-shadow: 0 4px 12px rgba(99,102,241,.4);
         }
-        .user-info .name {
-            font-size: 0.9rem;
-            font-weight: 600;
-        }
+        .user-info { color: #fff; line-height: 1.15; }
+        .user-info .label { font-size: .68rem; opacity: .7; text-transform: uppercase; letter-spacing: .08em; }
+        .user-info .name { font-size: .86rem; font-weight: 600; }
+
         .btn-logout {
-            background: rgba(255,255,255,0.15);
-            border: 1px solid rgba(255,255,255,0.3);
+            background: rgba(255,255,255,.12);
+            border: 1px solid rgba(255,255,255,.22);
             color: #fff;
             font-weight: 600;
-            font-size: 0.8rem;
-            padding: 8px 16px;
-            border-radius: 8px;
-            transition: all 0.2s;
+            font-size: .78rem;
+            padding: 8px 14px;
+            border-radius: 10px;
+            transition: all .2s;
+            display: inline-flex; align-items: center; gap: 6px;
         }
-        .btn-logout:hover {
-            background: rgba(255,255,255,0.25);
-            color: #fff;
+        .btn-logout:hover { background: rgba(255,255,255,.24); color: #fff; }
+
+        /* ================= KPI STRIP ================= */
+        .kpi-strip {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 14px;
+            margin-bottom: 22px;
         }
-        /* Cards */
-        .card-section {
-            background: #fff;
+        .kpi-card {
+            background: var(--ts-surface);
+            border: 1px solid var(--ts-border);
             border-radius: 16px;
+            padding: 16px 18px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            box-shadow: 0 6px 18px -10px rgba(15,23,42,.18);
+            transition: transform .18s ease, box-shadow .18s ease;
+        }
+        .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 12px 26px -12px rgba(15,23,42,.25); }
+        .kpi-icon {
+            width: 44px; height: 44px;
+            border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.2rem;
+            flex-shrink: 0;
+        }
+        .kpi-icon.violet { background: #ede9fe; color: #6d28d9; }
+        .kpi-icon.green  { background: #d1fae5; color: #047857; }
+        .kpi-icon.amber  { background: #fef3c7; color: #b45309; }
+        .kpi-icon.blue   { background: #dbeafe; color: #1d4ed8; }
+        .kpi-meta { line-height: 1.15; min-width: 0; }
+        .kpi-meta .k-label { font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; color: var(--ts-muted); font-weight: 700; }
+        .kpi-meta .k-value { font-size: 1.05rem; font-weight: 700; color: var(--ts-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .kpi-meta .k-sub { font-size: .72rem; color: var(--ts-muted); }
+
+        /* ================= CARDS ================= */
+        .card-section {
+            background: var(--ts-surface);
+            border-radius: var(--ts-radius);
             overflow: hidden;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+            box-shadow: 0 10px 30px -18px rgba(15,23,42,.35);
+            border: 1px solid var(--ts-border);
             height: 100%;
+            display: flex;
+            flex-direction: column;
         }
         .card-section .section-header {
-            background: #f8fafc;
-            padding: 18px 24px;
-            border-bottom: 1px solid #e2e8f0;
+            padding: 16px 22px;
+            border-bottom: 1px solid var(--ts-border);
             display: flex;
             align-items: center;
             justify-content: space-between;
             flex-wrap: wrap;
             gap: 10px;
+            background: linear-gradient(180deg, #fbfcff, #f8fafc);
         }
         .section-title {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            font-weight: 700;
-            color: #1e293b;
-            margin: 0;
-            font-size: 0.95rem;
+            display: flex; align-items: center; gap: 10px;
+            font-weight: 700; color: #1e293b; margin: 0; font-size: .92rem;
         }
-        .section-title i {
-            color: #7c3aed;
-            font-size: 1.1rem;
+        .section-title .icon-wrap {
+            width: 32px; height: 32px; border-radius: 10px;
+            background: linear-gradient(135deg,#6366f1,#8b5cf6);
+            display: flex; align-items: center; justify-content: center;
+            color: #fff; font-size: .9rem;
+            box-shadow: 0 4px 10px -4px rgba(99,102,241,.6);
         }
-        .card-section .section-body {
-            padding: 24px;
-        }
-        /* Badges */
-        .stat-badge {
-            background: linear-gradient(135deg, #7c3aed 0%, #8b5cf6 100%);
-            color: #fff;
-            padding: 5px 12px;
-            border-radius: 20px;
-            font-size: 0.72rem;
+        .card-section .section-body { padding: 22px; flex: 1; }
+
+        /* ================= FORM ================= */
+        .form-label {
+            font-size: .78rem;
             font-weight: 600;
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
+            color: #334155;
+            margin-bottom: 5px;
         }
-        .stat-badge.success {
-            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        .form-control, .form-select {
+            border-radius: 10px;
+            border-color: #e2e8f0;
+            font-size: .86rem;
+            padding: .5rem .75rem;
+            transition: border-color .15s, box-shadow .15s;
         }
-        /* Tabla */
-        .table-pagos thead th {
-            font-size: 0.68rem;
+        .form-control:focus, .form-select:focus {
+            border-color: #8b5cf6;
+            box-shadow: 0 0 0 3px rgba(139,92,246,.15);
+        }
+        .form-control[readonly] { background: #f8fafc; }
+        .form-section-divider {
+            display: flex; align-items: center; gap: 10px;
+            margin: 8px 0 4px;
+            color: var(--ts-muted);
+            font-size: .7rem;
             text-transform: uppercase;
-            letter-spacing: 0.05em;
-            color: #64748b;
+            letter-spacing: .1em;
+            font-weight: 700;
+        }
+        .form-section-divider::after {
+            content: ""; flex: 1; height: 1px; background: var(--ts-border);
+        }
+
+        .btn-primary-ts {
+            background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+            border: none;
+            color: #fff;
             font-weight: 600;
-            border-bottom: 2px solid #e2e8f0;
-            padding: 12px 12px;
+            border-radius: 10px;
+            padding: .55rem 1.15rem;
+            font-size: .86rem;
+            box-shadow: 0 8px 18px -10px rgba(99,102,241,.85);
+            transition: transform .15s, box-shadow .15s;
+        }
+        .btn-primary-ts:hover { color:#fff; transform: translateY(-1px); box-shadow: 0 12px 22px -10px rgba(99,102,241,.95); }
+        .btn-primary-ts:disabled { opacity:.7; transform:none; }
+
+        .btn-soft {
+            background: #f1f5f9;
+            border: 1px solid var(--ts-border);
+            color: #475569;
+            font-weight: 600;
+            border-radius: 10px;
+            padding: .55rem 1.05rem;
+            font-size: .86rem;
+        }
+        .btn-soft:hover { background: #e2e8f0; color: #1e293b; }
+
+        /* ================= TABLE ================= */
+        .table-pagos thead th {
+            font-size: .66rem;
+            text-transform: uppercase;
+            letter-spacing: .07em;
+            color: #64748b;
+            font-weight: 700;
+            border-bottom: 1px solid var(--ts-border);
+            padding: 12px 14px;
             background: #f8fafc;
             white-space: nowrap;
         }
         .table-pagos tbody td {
-            font-size: 0.82rem;
-            padding: 12px 12px;
+            font-size: .82rem;
+            padding: 12px 14px;
             vertical-align: middle;
             border-bottom: 1px solid #f1f5f9;
         }
-        .table-pagos tbody tr:hover {
-            background: #f8fafc;
-        }
+        .table-pagos tbody tr:hover { background: #f8fafc; }
         .table-pagos code {
-            background: #f1f5f9;
-            color: #7c3aed;
+            background: #eef2ff;
+            color: #4338ca;
             padding: 3px 8px;
             border-radius: 6px;
-            font-size: 0.72rem;
-            font-weight: 600;
+            font-size: .72rem;
+            font-weight: 700;
         }
-        /* Estado vacío */
+
+        .stat-badge {
+            background: #eef2ff;
+            color: #4338ca;
+            padding: 5px 11px;
+            border-radius: 20px;
+            font-size: .72rem;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            border: 1px solid #e0e7ff;
+        }
+        .stat-badge.success {
+            background: #d1fae5;
+            color: #047857;
+            border-color: #a7f3d0;
+        }
+
         .empty-state {
             text-align: center;
-            padding: 60px 20px;
+            padding: 55px 20px;
             color: #94a3b8;
         }
-        .empty-state i {
-            font-size: 3rem;
-            opacity: 0.4;
-            display: block;
-            margin-bottom: 12px;
-        }
-        /* Tabla responsive con scroll */
+        .empty-state i { font-size: 2.6rem; opacity: .45; display: block; margin-bottom: 10px; }
+
         .table-scroll {
             max-height: 500px;
             overflow-y: auto;
+            scrollbar-width: thin;
         }
-        /* Responsive */
+        .table-scroll::-webkit-scrollbar { width: 8px; }
+        .table-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+
+        /* ================= MODAL BASE ================= */
+        .modal-content {
+            border-radius: 16px;
+            border: none;
+            box-shadow: 0 25px 60px -20px rgba(15,23,42,.45);
+        }
+        .modal-header.ts-modal-header {
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+            color: #fff;
+            border-bottom: none;
+            padding: 18px 22px;
+        }
+        .modal-header.ts-modal-header .modal-title { font-weight: 700; font-size: .95rem; }
+
         @media (max-width: 992px) {
-            .card-section {
-                margin-bottom: 20px;
-            }
-            .user-info {
-                text-align: left;
-            }
+            .card-section { margin-bottom: 18px; }
+            .user-info { text-align: left; }
+            .topbar { padding: 16px; }
         }
     </style>
 </head>
@@ -179,23 +324,26 @@
 <div class="wrapper">
 
     {{-- ============================================ --}}
-    {{-- HEADER CON USUARIO Y LOGOUT --}}
+    {{-- HEADER --}}
     {{-- ============================================ --}}
-    <div class="page-header">
+    <div class="topbar">
         <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
             <div>
                 <h3>
-                    <i class="bi bi-credit-card"></i>
+                    <i class="bi bi-credit-card-2-front"></i>
                     Verificación de Pago Móvil
                 </h3>
-                <small>Consulta contra el Banco de Venezuela</small>
+                <small>Consulta bancaria en tiempo real · Banco de Venezuela</small>
             </div>
 
             @auth
-            <div class="d-flex align-items-center gap-3">
-                <div class="user-info">
-                    <div class="label">Sesión activa</div>
-                    <div class="name">{{ Auth::user()->NombreCompleto }}</div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <div class="user-chip">
+                    <div class="avatar">{{ strtoupper(substr(Auth::user()->NombreCompleto ?? 'U', 0, 1)) }}</div>
+                    <div class="user-info">
+                        <div class="label">Sesión activa</div>
+                        <div class="name">{{ Auth::user()->NombreCompleto }}</div>
+                    </div>
                 </div>
                 <form method="POST" action="{{ route('logout') }}" class="m-0">
                     @csrf
@@ -206,6 +354,57 @@
             </div>
             @endauth
         </div>
+    </div>
+
+    {{-- ============================================ --}}
+    {{-- KPI STRIP (resumen rápido) --}}
+    {{-- ============================================ --}}
+    <div class="kpi-strip">
+        <div class="kpi-card">
+            <div class="kpi-icon blue"><i class="bi bi-receipt"></i></div>
+            <div class="kpi-meta">
+                <div class="k-label">Pagos verificados hoy</div>
+                <div class="k-value">{{ $totalPagosHoy ?? 0 }}</div>
+                <div class="k-sub">de la sucursal activa</div>
+            </div>
+        </div>
+
+        <div class="kpi-card">
+            <div class="kpi-icon green"><i class="bi bi-cash-stack"></i></div>
+            <div class="kpi-meta">
+                <div class="k-label">Monto total hoy</div>
+                <div class="k-value">Bs. {{ number_format($totalMontoHoy ?? 0, 2, ',', '.') }}</div>
+                <div class="k-sub">verificados en el día</div>
+            </div>
+        </div>
+
+        @if($metaActual > 0)
+        <div class="kpi-card">
+            <div class="kpi-icon violet"><i class="bi bi-bullseye"></i></div>
+            <div class="kpi-meta">
+                <div class="k-label">Meta del mes</div>
+                <div class="k-value">{{ number_format($porcentajeMeta, 1) }}%</div>
+                <div class="k-sub">de avance</div>
+            </div>
+        </div>
+
+        <div class="kpi-card">
+            <div class="kpi-icon {{ $porcentajeMeta >= 100 ? 'green' : ($porcentajeMeta >= 50 ? 'amber' : 'violet') }}">
+                <i class="bi bi-graph-up-arrow"></i>
+            </div>
+            <div class="kpi-meta">
+                <div class="k-label">Avance de meta</div>
+                <div class="k-value">{{ number_format($porcentajeMeta, 1) }}%</div>
+                <div class="k-sub">
+                    @if($porcentajeMeta >= 100)
+                        ¡Meta cumplida!
+                    @else
+                        Falta un {{ number_format(100 - $porcentajeMeta, 1) }}%
+                    @endif
+                </div>
+            </div>
+        </div>
+        @endif
     </div>
 
     {{-- ============================================ --}}
@@ -220,7 +419,7 @@
             <div class="card-section">
                 <div class="section-header">
                     <h6 class="section-title">
-                        <i class="bi bi-search"></i>
+                        <span class="icon-wrap"><i class="bi bi-search"></i></span>
                         Consultar Pago Móvil
                     </h6>
                 </div>
@@ -228,10 +427,11 @@
                 <div class="section-body">
                     <form id="formPagoMovil">
                         @csrf
-                        <div class="row g-3">
 
+                        <div class="form-section-divider">Destino del pago</div>
+                        <div class="row g-3 mb-1">
                             <div class="col-12">
-                                <label class="form-label fw-semibold" style="font-size:0.82rem;">
+                                <label class="form-label">
                                     Pago Móvil (Sucursal / Alias) <span class="text-danger">*</span>
                                 </label>
                                 <select name="SucursalPagoMovilId" id="SucursalPagoMovilId" class="form-select" required>
@@ -245,20 +445,20 @@
                                     @endforeach
                                 </select>
                             </div>
-
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold" style="font-size:0.82rem;">RIF del Comercio</label>
-                                <input type="text" id="rifDestino" class="form-control" readonly style="background:#f8fafc;">
+                                <label class="form-label">RIF del Comercio</label>
+                                <input type="text" id="rifDestino" class="form-control" readonly>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold" style="font-size:0.82rem;">Teléfono Destino</label>
-                                <input type="text" id="telefonoDestino" class="form-control" readonly style="background:#f8fafc;">
+                                <label class="form-label">Teléfono Destino</label>
+                                <input type="text" id="telefonoDestino" class="form-control" readonly>
                             </div>
+                        </div>
 
-                            <div class="col-12"><hr class="my-2"></div>
-
+                        <div class="form-section-divider">Datos del pagador</div>
+                        <div class="row g-3 mb-1">
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold" style="font-size:0.82rem;">
+                                <label class="form-label">
                                     Banco Origen <span class="text-danger">*</span>
                                 </label>
                                 <select name="bancoOrigen" class="form-select" required>
@@ -291,21 +491,21 @@
                             </div>
 
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold" style="font-size:0.82rem;">
+                                <label class="form-label">
                                     Teléfono del Pagador <span class="text-danger">*</span>
                                 </label>
                                 <div class="input-group">
                                     <input type="text" name="telefonoPagador" id="telefonoPagador" class="form-control"
-                                        placeholder="Ej: 04127141363" required>
-                                    {{-- Botón de buscar pagos --}}
-                                    <button class="btn btn-outline-primary" type="button" id="btnBuscarPagos" disabled title="Buscar todos los pagos de este cliente">
+                                           placeholder="Ej: 04127141363" required>
+                                    <button class="btn btn-soft" type="button" id="btnBuscarPagos" disabled
+                                            title="Buscar todos los pagos de este cliente">
                                         <i class="bi bi-search"></i>
                                     </button>
                                 </div>
                             </div>
 
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold" style="font-size:0.82rem;">
+                                <label class="form-label">
                                     Cédula del Pagador <span class="text-danger">*</span>
                                 </label>
                                 <div class="input-group">
@@ -320,39 +520,40 @@
                             </div>
 
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold" style="font-size:0.82rem;">
+                                <label class="form-label">
                                     Referencia <span class="text-danger">*</span>
                                 </label>
                                 <input type="text" name="referencia" class="form-control"
                                        placeholder="Ej: 123112313" required>
                             </div>
+                        </div>
+
+                        <div class="form-section-divider">Detalle de la transacción</div>
+                        <div class="row g-3">
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold" style="font-size:0.82rem;">
+                                <label class="form-label">
                                     Fecha del Pago <span class="text-danger">*</span>
                                 </label>
                                 <input type="date" name="fechaPago" class="form-control"
                                        value="{{ date('Y-m-d') }}" required>
                             </div>
-
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold" style="font-size:0.82rem;">
+                                <label class="form-label">
                                     Monto (Bs.) <span class="text-danger">*</span>
                                 </label>
                                 <input type="text" inputmode="numeric" name="importe" id="importe" class="form-control"
-                                    placeholder="0.00" value="0.00" required>
+                                       placeholder="0.00" value="0.00" required>
                             </div>
-                            
                         </div>
 
-                        <hr class="my-4">
+                        <hr class="my-4" style="border-color:#e2e8f0;">
 
                         <div class="d-flex justify-content-end gap-2">
-                            <button type="reset" class="btn btn-outline-secondary">
-                                <i class="bi bi-x-lg"></i> Limpiar
+                            <button type="reset" class="btn btn-soft">
+                                <i class="bi bi-x-lg me-1"></i> Limpiar
                             </button>
-                            <button type="submit" class="btn text-white fw-semibold" id="btnConsultar"
-                                    style="background:#7c3aed;border-color:#7c3aed;">
-                                <i class="bi bi-search"></i> Consultar
+                            <button type="submit" class="btn btn-primary-ts" id="btnConsultar">
+                                <i class="bi bi-search me-1"></i> Consultar
                             </button>
                         </div>
                     </form>
@@ -372,7 +573,7 @@
             <div class="card-section">
                 <div class="section-header">
                     <h6 class="section-title">
-                        <i class="bi bi-list-check"></i>
+                        <span class="icon-wrap"><i class="bi bi-list-check"></i></span>
                         Pagos Verificados Hoy
                     </h6>
 
@@ -404,9 +605,7 @@
                             <tbody>
                                 @foreach($pagosHoy as $p)
                                 <tr>
-                                    <td>
-                                        <code>{{ $p->Referencia }}</code>
-                                    </td>
+                                    <td><code>{{ $p->Referencia }}</code></td>
                                     <td>
                                         <div class="fw-semibold">{{ $p->CedulaPagador }}</div>
                                         <small class="text-muted">{{ $p->TelefonoPagador }}</small>
@@ -415,11 +614,11 @@
                                         <div>{{ $p->BancoOrigen }}</div>
                                         <small class="text-muted">{{ $p->BancoOrigenNombre }}</small>
                                     </td>
-                                    <td class="text-end fw-bold text-success">
+                                    <td class="text-end fw-bold" style="color:var(--ts-success);">
                                         Bs. {{ number_format($p->Importe, 2, ',', '.') }}
                                     </td>
                                     <td>
-                                        <small>{{ $p->FechaVerificacionFormateada }}</small>
+                                        <small class="text-muted">{{ $p->FechaVerificacionFormateada }}</small>
                                     </td>
                                 </tr>
                                 @endforeach
@@ -439,11 +638,13 @@
     </div>
 </div>
 
-{{-- MODAL PARA MOSTRAR LOS PAGOS DEL CLIENTE --}}
+{{-- ============================================ --}}
+{{-- MODAL: PAGOS DEL CLIENTE --}}
+{{-- ============================================ --}}
 <div class="modal fade" id="modalPagosCliente" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
-            <div class="modal-header text-white" style="background:linear-gradient(135deg,#8b5cf6 0%,#7c3aed 100%);">
+        <div class="modal-content">
+            <div class="modal-header ts-modal-header">
                 <h5 class="modal-title"><i class="bi bi-list-check me-2"></i>Pagos Recibidos del Cliente</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
@@ -453,11 +654,100 @@
                 </div>
             </div>
             <div class="modal-footer border-0 bg-light">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                <button type="button" class="btn btn-soft" data-bs-dismiss="modal">Cerrar</button>
             </div>
         </div>
     </div>
 </div>
+
+{{-- ============================================ --}}
+{{-- MODAL: META DEL MES ACTUAL --}}
+{{-- ============================================ --}}
+@if($metaActual > 0)
+@php
+    $porc = min($porcentajeMeta, 100);
+    $porcentajeFaltante = max(100 - $porcentajeMeta, 0);
+    $colorBarra = $porcentajeMeta >= 100 ? 'bg-success' : ($porcentajeMeta >= 50 ? 'bg-warning' : 'bg-danger');
+    $colorTexto = $porcentajeMeta >= 100 ? 'text-success' : ($porcentajeMeta >= 50 ? 'text-warning' : 'text-danger');
+    $mensaje = $porcentajeMeta >= 100
+        ? '¡Meta cumplida! Excelente trabajo.'
+        : ($porcentajeMeta >= 50
+            ? '¡Vas por buen camino! Sigue así.'
+            : 'Aún puedes lograrlo, ¡vamos con todo!');
+    $icono = $porcentajeMeta >= 100 ? 'bi-trophy-fill' : ($porcentajeMeta >= 50 ? 'bi-graph-up-arrow' : 'bi-lightning-charge-fill');
+    $meses = [1=>'Enero',2=>'Febrero',3=>'Marzo',4=>'Abril',5=>'Mayo',6=>'Junio',7=>'Julio',8=>'Agosto',9=>'Septiembre',10=>'Octubre',11=>'Noviembre',12=>'Diciembre'];
+@endphp
+
+<div class="modal fade" id="modalMetaMes" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+
+            <div class="modal-header ts-modal-header">
+                <div>
+                    <h5 class="modal-title mb-0">
+                        <i class="bi bi-bullseye me-2"></i>Meta del Mes
+                    </h5>
+                    <small style="opacity:.85;">
+                        {{ $meses[$mesActual] }} {{ $anioActual }}
+                        @if(isset($configuraciones[0]))
+                            — {{ $configuraciones[0]->sucursal_nombre }}
+                        @endif
+                    </small>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+
+            <div class="modal-body p-4">
+
+                <div class="mb-4 text-center">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-semibold text-muted small">Avance de la meta</span>
+                        <span class="fw-bold {{ $colorTexto }}" style="font-size:1.6rem;">
+                            {{ number_format($porcentajeMeta, 1) }}%
+                        </span>
+                    </div>
+                    <div class="progress" style="height:26px;border-radius:13px;background:#e2e8f0;">
+                        <div class="progress-bar {{ $colorBarra }}"
+                             role="progressbar"
+                             style="width: {{ $porc }}%;border-radius:13px;font-weight:600;"
+                             aria-valuenow="{{ $porc }}" aria-valuemin="0" aria-valuemax="100">
+                            @if($porc >= 15)
+                                {{ number_format($porcentajeMeta, 1) }}%
+                            @endif
+                        </div>
+                    </div>
+                </div>
+
+                <div class="alert border-0 mb-0 d-flex align-items-center gap-3"
+                     style="background:linear-gradient(135deg,#f5f3ff,#ede9fe);border-radius:12px;">
+                    <div class="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0"
+                         style="width:48px;height:48px;background:linear-gradient(135deg,#8b5cf6,#7c3aed);">
+                        <i class="bi {{ $icono }} text-white" style="font-size:1.3rem;"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold text-dark">{{ $mensaje }}</div>
+                        <small class="text-muted">
+                            @if($porcentajeMeta < 100)
+                                Te falta un <strong>{{ number_format($porcentajeFaltante, 1) }}%</strong> de ventas para cerrar el mes con la meta cumplida.
+                            @else
+                                Superaste la meta. ¡Felicidades!
+                            @endif
+                        </small>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="modal-footer border-0 bg-light">
+                <button type="button" class="btn btn-primary-ts px-4" data-bs-dismiss="modal">
+                    <i class="bi bi-check2-circle me-1"></i>Entendido
+                </button>
+            </div>
+
+        </div>
+    </div>
+</div>
+@endif
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -471,33 +761,27 @@ let centavos = 0;
 // ============================================
 // LÓGICA PARA BUSCAR PAGOS DEL CLIENTE
 // ============================================
-
-// Referencias a los elementos
 const selectSucursal = document.getElementById('SucursalPagoMovilId');
 const selectBanco = document.querySelector('select[name="bancoOrigen"]');
 const inputTelefono = document.getElementById('telefonoPagador');
 const btnBuscarPagos = document.getElementById('btnBuscarPagos');
 
-// Función para validar si el botón debe activarse
 function validarBotonBuscar() {
     const sucursalOk = selectSucursal.value !== '';
     const bancoOk = selectBanco.value !== '';
-    const telefonoOk = inputTelefono.value.trim().length >= 10; // Mínimo 10 dígitos
-
+    const telefonoOk = inputTelefono.value.trim().length >= 10;
     btnBuscarPagos.disabled = !(sucursalOk && bancoOk && telefonoOk);
 }
 
-// Escuchar cambios en los inputs
 selectSucursal.addEventListener('change', validarBotonBuscar);
 selectBanco.addEventListener('change', validarBotonBuscar);
 inputTelefono.addEventListener('input', validarBotonBuscar);
 
-// Evento clic del botón
 btnBuscarPagos.addEventListener('click', async function() {
     const bancoOrigen = selectBanco.value;
     const telefonoCliente = inputTelefono.value.trim();
     const sucursalId = selectSucursal.value;
-    const fechaPago = new Date().toISOString().slice(0, 10); 
+    const fechaPago = new Date().toISOString().slice(0, 10);
 
     const btnOriginal = btnBuscarPagos.innerHTML;
     btnBuscarPagos.disabled = true;
@@ -519,7 +803,6 @@ btnBuscarPagos.addEventListener('click', async function() {
             })
         });
 
-        // ⚠️ Diagnóstico: leer como texto primero para ver errores HTML
         const rawText = await res.text();
 
         if (res.status === 419) {
@@ -552,7 +835,6 @@ btnBuscarPagos.addEventListener('click', async function() {
     }
 });
 
-// Función para pintar la tabla en el modal
 function mostrarPagosEnModal(data) {
     const modalEl = document.getElementById('modalPagosCliente');
     const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
@@ -570,19 +852,15 @@ function mostrarPagosEnModal(data) {
         return;
     }
 
-    // Ordenar por fecha (más reciente primero)
     const pagosOrdenados = [...data.resultados].sort((a, b) => {
         const fechaA = new Date(a.fechaPago + 'T00:00:00');
         const fechaB = new Date(b.fechaPago + 'T00:00:00');
-        return fechaB - fechaA; 
+        return fechaB - fechaA;
     });
 
-    // Construir las filas de la tabla
     let filas = '';
     pagosOrdenados.forEach((pago) => {
-        const pagoJson = JSON.stringify(pago).replace(/"/g, '&quot;'); 
-        
-        // 🚀 DEFINIR EL COLOR DEL BADGE SEGÚN CONCILIACIÓN
+        const pagoJson = JSON.stringify(pago).replace(/"/g, '&quot;');
         const conciliado = pago.conciliado === 'SI';
         const badgeClass = conciliado ? 'bg-success' : 'bg-warning text-dark';
 
@@ -603,7 +881,6 @@ function mostrarPagosEnModal(data) {
         `;
     });
 
-    // Renderizar la tabla con la nueva columna
     content.innerHTML = `
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h6 class="mb-0 fw-bold">Pagos Recibidos</h6>
@@ -630,7 +907,6 @@ function mostrarPagosEnModal(data) {
     modal.show();
 }
 
-// Función auxiliar para formatear la fecha a DD/MM/YYYY
 function formatearFecha(fechaStr) {
     if (!fechaStr) return '—';
     const partes = fechaStr.split('-');
@@ -640,39 +916,30 @@ function formatearFecha(fechaStr) {
     return fechaStr;
 }
 
-// Función para llenar el formulario al presionar "Seleccionar"
 function seleccionarPago(pago) {
-    // 1. Llenar la Referencia
     const inputReferencia = document.querySelector('input[name="referencia"]');
     if (inputReferencia) {
         inputReferencia.value = pago.referencia;
     }
 
-    // 2. Llenar la Fecha del Pago (viene en formato Y-m-d)
     const inputFecha = document.querySelector('input[name="fechaPago"]');
     if (inputFecha) {
         inputFecha.value = pago.fechaPago;
     }
 
-    // 3. Llenar el Monto (formateado como caja registradora)
     const inputMonto = document.getElementById('importe');
     if (inputMonto) {
-        // Convertir el monto a centavos (ej. 1 -> 100 centavos)
         const montoNumerico = parseFloat(pago.monto);
         centavos = Math.round(montoNumerico * 100);
-        
-        // Aplicar el formato (ej. "1.00")
         inputMonto.value = formatearMonto(centavos);
     }
 
-    // 4. Cerrar el modal
     const modalEl = document.getElementById('modalPagosCliente');
     const modal = bootstrap.Modal.getInstance(modalEl);
     if (modal) {
         modal.hide();
     }
 
-    // 5. (Opcional) Mover el foco al campo de la cédula para que la cajera solo escriba eso
     const inputCedula = document.getElementById('numeroCedula');
     if (inputCedula) {
         inputCedula.focus();
@@ -680,28 +947,18 @@ function seleccionarPago(pago) {
 }
 
 inputImporte.addEventListener('input', function(e) {
-    // 1. Quitar cualquier caracter que no sea dígito
     const soloDigitos = this.value.replace(/\D/g, '');
-
-    // 2. Convertir a número de centavos
     centavos = soloDigitos ? parseInt(soloDigitos, 10) : 0;
-
-    // 3. Limitar a un máximo razonable (evitar overflow)
-    //    Ejemplo: máximo 999,999,999.99 → 99999999999 centavos
     if (centavos > 99999999999) {
         centavos = 99999999999;
     }
-
-    // 4. Formatear y mostrar
     this.value = formatearMonto(centavos);
 });
 
-// Al enfocar, si está en "0.00" lo seleccionamos para que empiece limpio
 inputImporte.addEventListener('focus', function() {
     this.select();
 });
 
-// Al perder foco, si está vacío o es "0.00", dejarlo en "0.00"
 inputImporte.addEventListener('blur', function() {
     if (!this.value || this.value === '0.00' || this.value === '0,00') {
         centavos = 0;
@@ -709,7 +966,6 @@ inputImporte.addEventListener('blur', function() {
     }
 });
 
-// Función que convierte centavos a string con formato "1234.56"
 function formatearMonto(centavos) {
     const entero  = Math.floor(centavos / 100);
     const decimal = (centavos % 100).toString().padStart(2, '0');
@@ -746,11 +1002,8 @@ document.getElementById('formPagoMovil').addEventListener('submit', async functi
     const formData = Object.fromEntries(new FormData(this).entries());
     delete formData._token;
     formData.cedulaPagador = (tipo + numero).toUpperCase();
-
-    // ✅ Convertir el importe formateado (ej. "25450.40") a número limpio
     formData.importe = (centavos / 100).toFixed(2);
 
-    // Validar que el monto sea mayor a 0
     if (parseFloat(formData.importe) < 0.01) {
         Swal.fire({
             icon: 'warning',
@@ -878,6 +1131,21 @@ function mostrarResultado(data) {
         });
     }
 }
+
+@if($metaActual > 0)
+document.addEventListener('DOMContentLoaded', function () {
+    const modalMeta = document.getElementById('modalMetaMes');
+    if (!modalMeta) return;
+
+    // ✅ Mostrar solo si no se ha mostrado en esta sesión de navegador
+    if (!sessionStorage.getItem('metaModalShown')) {
+        setTimeout(() => {
+            new bootstrap.Modal(modalMeta).show();
+            sessionStorage.setItem('metaModalShown', '1');
+        }, 400);
+    }
+});
+@endif
 </script>
 
 </body>

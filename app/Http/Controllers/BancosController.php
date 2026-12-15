@@ -1459,12 +1459,52 @@ class BancosController extends Controller
         $totalPagosHoy = $pagosHoy->count();
         $totalMontoHoy = $pagosHoy->sum('Importe');
 
+        // 5. Meta del mes actual para la sucursal del usuario
+        $anioActual = (int) now()->year;
+        $mesActual  = (int) now()->month;
+
+        $metaRow = DB::connection('sqlsrv')
+            ->table('MetasSucursales')
+            ->where('SucursalId', $sucursalId)
+            ->where('Anio', $anioActual)
+            ->where('Mes', $mesActual)
+            ->where('Activo', 1)
+            ->first();
+
+        $metaActual = $metaRow ? (float) $metaRow->MontoMeta : 0;
+
+        $ventaActual = 0;
+        $porcentajeMeta = 0;
+        $faltaMeta = 0;
+
+        if ($metaActual > 0) {
+            $inicioMes = \Carbon\Carbon::create($anioActual, $mesActual, 1)->startOfMonth();
+            $finMes    = (clone $inicioMes)->endOfMonth();
+
+            $ventaActual = (float) DB::connection('sqlsrv')
+                ->table('VentaDiariaTotalizada')
+                ->where('SucursalId', $sucursalId)
+                ->whereBetween('Fecha', [$inicioMes, $finMes])
+                // ->where('Estatus', 0)  // descomenta si solo cuentan las válidas
+                ->sum('TotalDivisa');
+
+            $porcentajeMeta = ($ventaActual / $metaActual) * 100;
+            $faltaMeta = max($metaActual - $ventaActual, 0);
+        }
+
         return view('publico.pago_movil_form', [
             'configuraciones' => $configuraciones,
             'pagosHoy'        => $pagosHoy,
             'totalPagosHoy'   => $totalPagosHoy,
             'totalMontoHoy'   => $totalMontoHoy,
             'sucursalId'      => $sucursalId,
+            // ✅ NUEVO
+            'metaActual'      => $metaActual,
+            'ventaActual'     => $ventaActual,
+            'porcentajeMeta'  => $porcentajeMeta,
+            'faltaMeta'       => $faltaMeta,
+            'anioActual'      => $anioActual,
+            'mesActual'       => $mesActual,
         ]);
     }
 
